@@ -2,7 +2,7 @@
 
 Sistema **desktop, local e offline-first** para gestão de barbearias: agenda por barbeiro, clientes, comandas, caixa, comissões, estoque, relatórios e backup automático. Funciona sem internet, com os dados guardados em um banco SQLite no próprio computador.
 
-> 🚧 Em planejamento. Veja o [documento de planejamento](docs/planejamento.md).
+> 🚧 P0 (fundação) pronta: primeiro acesso, perfis, auditoria, configurações e backup. Veja o [roadmap](docs/ROADMAP.md) e o [planejamento](docs/planejamento.md).
 
 ## Funcionalidades do MVP
 
@@ -28,10 +28,35 @@ Os motivos da escolha, as alternativas e os módulos reaproveitados do Nexus est
 
 ## Desenvolvimento
 
-_Instruções de instalação e execução serão adicionadas quando o projeto for iniciado._
+Requer Node.js 22.16+ (veja `.nvmrc`).
 
-Pré-requisitos previstos: Node.js >= 22.16.0 e npm.
+```bash
+npm ci                                   # Electron e electron-builder
+npm ci --prefix apps/ui --ignore-scripts # interface
+npm test                                 # testes de domínio e API
+npm run ui:build && npm start            # host em http://127.0.0.1:3535/ui/
+npm run desktop                          # app desktop (Electron)
+npm run build:win                        # instalador NSIS em artifacts/
+```
+
+Para desenvolver a interface com recarga automática: `npm start` num terminal e `npm run ui:dev` noutro (abre em http://127.0.0.1:5173/ui/).
+
+Dados ficam em `~/.nexus-barber/barbearia.db` (no app desktop, na pasta de dados do usuário), com backups em `backups/` ao lado.
+
+Restaurar um backup (com o app fechado): `node apps/server/src/restore.mjs --offline <backup.db> <barbearia.db>`.
+
+Material para vídeos: `node scripts/capture-media.mjs midia/capturas` grava prints e o vídeo do fluxo com dados fictícios (requer Playwright).
+
+### Estrutura
+
+```
+apps/desktop    janela Electron endurecida
+apps/server     host local: HTTP em 127.0.0.1, SQLite, auth, auditoria, backup
+apps/ui         React 19 + Vite + Mantine 9
+packages/domain regras puras (dinheiro em centavos, depois agenda, comissão, caixa)
+docs/           planejamento, roadmap, ADRs, reuso e open source
+```
 
 ## Licença
 
-A definir.
+Edição livre sob [MIT](LICENSE). A edição comercial (com licença ArtiSys) será um build separado.

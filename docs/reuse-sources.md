@@ -65,4 +65,9 @@ Licenças conferidas nas páginas oficiais em 28/11/2026: Mantine Schedule (MIT,
 
 | Data | Origem (repo@commit ou pacote@versão) | Licença | Destino | O que foi adaptado |
 |---|---|---|---|---|
-| | | | | |
+| 2026-11-28 | PDV-Nexus-2.0@f3debcb | MIT | apps/desktop/main.cjs | Mesma configuração de segurança; sem licença comercial por enquanto; instância única |
+| 2026-11-28 | PDV-Nexus-2.0@f3debcb | MIT | apps/server/src/db.mjs | Migrações por varredura de pasta; snapshot antes de migrar genérico; backup sempre por VACUUM INTO |
+| 2026-11-28 | PDV-Nexus-2.0@f3debcb | MIT | apps/server/src/auth.mjs | Perfis admin/reception/barber, política única de permissões, desativar usuário derruba sessão |
+| 2026-11-28 | PDV-Nexus-2.0@f3debcb | MIT | apps/server/src/commands.mjs, audit.mjs, http-errors.mjs | Praticamente igual |
+| 2026-11-28 | PDV-Nexus-2.0@f3debcb | MIT | apps/server/src/restore.mjs | Validação de versão pelas migrações deste app |
+| 2026-11-28 | @mantine/core, hooks, notifications 9.8.3; react 19.3.1; lucide-react 1.77.0; vite 8.4.0 | MIT / ISC | apps/ui | Dependências pinadas |

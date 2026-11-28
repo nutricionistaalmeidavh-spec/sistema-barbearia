@@ -1,0 +1,44 @@
+{
+  "name": "nexus-barber",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Nexus Barber: gestão local-first para barbearias (não fiscal)",
+  "license": "MIT",
+  "engines": { "node": ">=22.16.0" },
+  "main": "apps/desktop/main.cjs",
+  "scripts": {
+    "start": "node apps/server/src/index.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "test:domain": "node scripts/run-tests.mjs domain",
+    "test:api": "node scripts/run-tests.mjs api",
+    "ui:dev": "npm --prefix apps/ui run dev",
+    "ui:build": "npm --prefix apps/ui run build",
+    "desktop": "electron .",
+    "predesktop": "npm run ui:build",
+    "build:win": "npm run ui:build && electron-builder --win --publish never",
+    "build:linux": "npm run ui:build && electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.3.4",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "dev.artisys.nexus-barber",
+    "productName": "Nexus Barber",
+    "asar": true,
+    "files": [
+      "apps/desktop/main.cjs",
+      "apps/server/src/**/*",
+      "apps/server/migrations/**/*",
+      "apps/ui/dist/**/*",
+      "packages/domain/src/**/*",
+      "package.json"
+    ],
+    "directories": { "output": "artifacts" },
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "linux": { "target": "AppImage" },
+    "publish": null
+  }
+}

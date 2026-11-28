@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [main, 'feat/**', 'docs/**']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Testes de domínio e API (node:test, SQLite nativo)
+        run: npm test
+      - name: Compilar a interface
+        run: |
+          npm ci --prefix apps/ui --ignore-scripts --no-audit --no-fund
+          npm run ui:build
+      - name: Checagem de sintaxe do host e do Electron
+        shell: bash
+        run: for f in apps/server/src/*.mjs apps/desktop/main.cjs scripts/*.mjs; do node --check "$f"; done
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

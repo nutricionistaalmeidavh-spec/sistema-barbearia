@@ -1,0 +1,38 @@
+name: Instalador Windows (sem publicar)
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Dependências
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix apps/ui --ignore-scripts --no-audit --no-fund
+      - name: Testes
+        run: npm test
+      - name: Gerar instalador NSIS (não assinado, sem publicar)
+        run: npm run build:win
+      - name: Instalar em silêncio num Windows limpo
+        shell: pwsh
+        timeout-minutes: 6
+        run: |
+          $setup = Get-ChildItem artifacts -Recurse -File -Filter '*.exe' | Where-Object { $_.Name -match 'Setup' } | Select-Object -First 1
+          if (!$setup) { throw 'Instalador não encontrado' }
+          $target = Join-Path $env:RUNNER_TEMP 'nexus-barber'
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$target" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Instalador terminou com código $($p.ExitCode)" }
+          if (!(Test-Path (Join-Path $target 'Nexus Barber.exe'))) { throw 'Executável não encontrado após instalar' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexus-barber-windows
+          path: artifacts/*.exe
+          retention-days: 7
