@@ -20,11 +20,17 @@
 - [ ] Homologação: instalar num PC Windows real
 
 ## P1 Cadastros
-- [ ] Barbeiros (cor, jornada semanal, folgas e bloqueios)
-- [ ] Serviços e combos, preço e duração por barbeiro
-- [ ] Produtos com código de barras
-- [ ] Clientes (nome + celular com libphonenumber-js), busca instantânea
-- [ ] Importar clientes de CSV/XLSX com prévia
+- [x] Barbeiros (cor, jornada semanal com manhã/tarde, comissão própria)
+- [x] Folgas e bloqueios por barbeiro ou da barbearia toda (recepção também pode)
+- [x] Serviços e combos (combo só de serviços avulsos; avisa a economia), preço, duração e comissão por barbeiro
+- [x] Produtos com código de barras único, custo, margem e estoque mínimo
+- [x] Clientes (nome + celular), busca sem acento ou por parte do número, aviso de celular repetido, link wa.me
+- [x] Importar clientes de CSV (";" ou ",", UTF-8 ou Windows-1252) com prévia e erro por linha
+- [x] Comissão padrão da barbearia nas configurações
+- [x] Script de captura da etapa (`scripts/capture-p1.mjs`)
+- [ ] Importar XLSX direto (hoje: salvar como CSV no Excel)
+- [ ] Telefone com libphonenumber-js para números estrangeiros (hoje: só Brasil, regra própria)
+- [ ] Mesclar clientes duplicados
 
 ## P2 Agenda
 - [ ] @mantine/schedule com uma coluna por barbeiro, arrastar e esticar

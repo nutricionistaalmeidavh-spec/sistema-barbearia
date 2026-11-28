@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AppShell, Burger, Group, NavLink, Text, Button, Loader, Center, Avatar, Menu } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut } from 'lucide-react';
+import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut, Scissors, ClipboardList, Package, Contact } from 'lucide-react';
 import { api } from './api.js';
 import { Brand } from './Brand.jsx';
 import { Setup, Login } from './screens/Auth.jsx';
@@ -10,10 +10,18 @@ import { Settings } from './screens/Settings.jsx';
 import { Users } from './screens/Users.jsx';
 import { Backup } from './screens/Backup.jsx';
 import { Audit } from './screens/Audit.jsx';
+import { Clients } from './screens/Clients.jsx';
+import { Barbers } from './screens/Barbers.jsx';
+import { Services } from './screens/Services.jsx';
+import { Products } from './screens/Products.jsx';
 
 // Só aparece no menu o que já funciona e o que o perfil pode usar.
 const NAV = [
   { id: 'home', label: 'Início', icon: HomeIcon },
+  { id: 'clients', label: 'Clientes', icon: Contact, perm: 'clients:read' },
+  { id: 'barbers', label: 'Barbeiros', icon: Scissors, perm: 'catalog:read' },
+  { id: 'services', label: 'Serviços', icon: ClipboardList, perm: 'catalog:read' },
+  { id: 'products', label: 'Produtos', icon: Package, perm: 'catalog:read' },
   { id: 'settings', label: 'Configurações', icon: SettingsIcon, perm: 'settings:read' },
   { id: 'users', label: 'Usuários', icon: UsersIcon, perm: 'operators:manage' },
   { id: 'backup', label: 'Backup', icon: DatabaseBackup, perm: 'backup:manage' },
@@ -54,6 +62,10 @@ export default function App() {
     </AppShell.Navbar>
     <AppShell.Main style={{ maxWidth: 1240 }}>
       {current === 'home' && <Home user={u} settings={settings} backup={backup} go={go} can={can} />}
+      {current === 'clients' && <Clients />}
+      {current === 'barbers' && <Barbers canEdit={can('catalog:write')} canTimeOff={can('timeoff:write')} shopCommissionBp={settings?.defaultCommissionBp} />}
+      {current === 'services' && <Services canEdit={can('catalog:write')} shopCommissionBp={settings?.defaultCommissionBp} />}
+      {current === 'products' && <Products canEdit={can('catalog:write')} />}
       {current === 'settings' && <Settings settings={settings} onSaved={setSettings} canEdit={can('settings:write')} />}
       {current === 'users' && <Users me={u} roles={status.roles} />}
       {current === 'backup' && <Backup backup={backup} reload={loadBackup} />}

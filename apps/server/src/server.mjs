@@ -13,6 +13,8 @@ import { transact } from './commands.mjs';
 import { readSettings, updateSettings } from './settings.mjs';
 import { createBackup, listBackups, lastBackupAt, ensureDailyBackup, rotateBackups } from './backup.mjs';
 import { audit } from './audit.mjs';
+import * as catalog from './catalog.mjs';
+import * as clients from './clients.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../../package.json', import.meta.url)), 'utf8'));
 const uiDir = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
@@ -25,11 +27,11 @@ function send(res, status, body, extra = {}) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req) {
+async function readJson(req, max = 256_000) {
   if (req.method === 'GET' || req.method === 'HEAD') return undefined;
   const type = req.headers['content-type'] ?? '';
   let raw = '';
-  for await (const chunk of req) { raw += chunk; if (raw.length > 256_000) throw new HttpError(413, 'TOO_LARGE', 'Requisição grande demais'); }
+  for await (const chunk of req) { raw += chunk; if (raw.length > max) throw new HttpError(413, 'TOO_LARGE', 'Requisição grande demais'); }
   if (!raw) return {};
   if (!type.startsWith('application/json')) throw new HttpError(415, 'JSON_REQUIRED', 'Envie JSON');
   try { return JSON.parse(raw); } catch { bad('JSON inválido'); }
@@ -65,7 +67,7 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
 
     // Bloqueia chamadas de outros sites (CSRF): só aceita a própria origem.
     if (req.method !== 'GET' && req.headers.origin && req.headers.origin !== origin) forbidden('Origem não permitida');
-    const body = await readJson(req);
+    const body = await readJson(req, route === '/api/clients/import' ? 3_000_000 : 256_000);
     const m = req.method;
 
     if (m === 'GET' && route === '/api/health') return send(res, 200, { ok: true, version: pkg.version, schema: schemaVersion(db) });
@@ -128,6 +130,51 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
       rotateBackups(db);
       audit(db, 'backup', 'BACKUP_CREATED', { fileName: made.fileName }, user.id);
       return send(res, 201, made);
+    }
+
+    /* ---------- Cadastros ---------- */
+    const inactive = url.searchParams.get('inactive') === '1';
+    const ID = '([0-9a-f-]{36})';
+    const write = (perm, fn, status = 200) => { need(perm); const r = transact(db, route, body, fn, status); return send(res, r.status, r.body); };
+    let hit;
+
+    if (m === 'GET' && route === '/api/barbers') { need('catalog:read'); return send(res, 200, catalog.listBarbers(db, { includeInactive: inactive })); }
+    if (m === 'POST' && route === '/api/barbers') return write('catalog:write', () => catalog.createBarber(db, user, body), 201);
+    if (m === 'PATCH' && (hit = route.match(new RegExp(`^/api/barbers/${ID}$`)))) return write('catalog:write', () => catalog.updateBarber(db, user, hit[1], body));
+
+    if (m === 'GET' && route === '/api/time-off') {
+      need('catalog:read');
+      return send(res, 200, catalog.listTimeOff(db, { from: url.searchParams.get('from') ?? undefined, to: url.searchParams.get('to') ?? undefined }));
+    }
+    if (m === 'POST' && route === '/api/time-off') return write('timeoff:write', () => catalog.createTimeOff(db, user, body), 201);
+    if (m === 'DELETE' && (hit = route.match(new RegExp(`^/api/time-off/${ID}$`)))) {
+      need('timeoff:write');
+      const r = transact(db, route, { commandId: url.searchParams.get('commandId') }, () => catalog.deleteTimeOff(db, user, hit[1]));
+      return send(res, r.status, r.body);
+    }
+
+    if (m === 'GET' && route === '/api/services') { need('catalog:read'); return send(res, 200, catalog.listServices(db, { includeInactive: inactive })); }
+    if (m === 'POST' && route === '/api/services') return write('catalog:write', () => catalog.createService(db, user, body), 201);
+    if (m === 'PATCH' && (hit = route.match(new RegExp(`^/api/services/${ID}$`)))) return write('catalog:write', () => catalog.updateService(db, user, hit[1], body));
+
+    if (m === 'GET' && route === '/api/products') { need('catalog:read'); return send(res, 200, catalog.listProducts(db, { includeInactive: inactive })); }
+    if (m === 'POST' && route === '/api/products') return write('catalog:write', () => catalog.createProduct(db, user, body), 201);
+    if (m === 'PATCH' && (hit = route.match(new RegExp(`^/api/products/${ID}$`)))) return write('catalog:write', () => catalog.updateProduct(db, user, hit[1], body));
+
+    if (m === 'GET' && route === '/api/clients') {
+      need('clients:read');
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 30, 1), 100);
+      const offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0);
+      return send(res, 200, clients.searchClients(db, { q: url.searchParams.get('q') ?? '', limit, offset, includeInactive: inactive }));
+    }
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/clients/${ID}$`)))) { need('clients:read'); return send(res, 200, clients.getClient(db, hit[1])); }
+    if (m === 'POST' && route === '/api/clients') return write('clients:write', () => clients.createClient(db, user, body), 201);
+    if (m === 'PATCH' && (hit = route.match(new RegExp(`^/api/clients/${ID}$`)))) return write('clients:write', () => clients.updateClient(db, user, hit[1], body));
+    if (m === 'POST' && route === '/api/clients/import') {
+      need('clients:write');
+      // A prévia só lê; a importação de verdade é um comando atômico e idempotente.
+      if (body?.dryRun !== false) return send(res, 200, clients.importClients(db, user, { ...body, dryRun: true }));
+      return write('clients:write', () => clients.importClients(db, user, body), 201);
     }
 
     return send(res, 404, { code: 'NOT_FOUND', message: 'Rota inexistente' });

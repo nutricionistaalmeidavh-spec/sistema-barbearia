@@ -14,3 +14,17 @@ export const requireInt = (v, label, min, max) => {
   if (!Number.isSafeInteger(v) || v < min || v > max) bad(`${label} deve estar entre ${min} e ${max}`);
   return v;
 };
+export const requireCents = (v, label) => {
+  if (!Number.isSafeInteger(v) || v < 0 || v > 100_000_000) bad(`${label} inválido`);
+  return v;
+};
+/** Percentual em pontos-base (0..10000) ou nulo (= herda a regra de cima). */
+export const optionalBp = (v, label) => {
+  if (v === null || v === undefined || v === '') return null;
+  if (!Number.isSafeInteger(v) || v < 0 || v > 10000) bad(`${label} deve estar entre 0% e 100%`);
+  return v;
+};
+export const checkRevision = (row, revision) => {
+  if (!Number.isSafeInteger(revision)) bad('Revisão obrigatória');
+  if (row.revision !== revision) conflict('Este cadastro foi alterado em outra tela. Recarregue.', 'REVISION_CONFLICT');
+};
