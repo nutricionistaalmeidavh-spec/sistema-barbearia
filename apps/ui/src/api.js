@@ -9,7 +9,7 @@ export async function api(route, { method = 'GET', body } = {}) {
     });
   } catch { throw new Error('O sistema não respondeu. Nada foi gravado.'); }
   const data = (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
-  if (!res.ok) { const e = new Error(data?.message || `Operação não confirmada (${res.status})`); e.code = data?.code; e.status = res.status; throw e; }
+  if (!res.ok) { const e = new Error(data?.message || `Operação não confirmada (${res.status})`); e.code = data?.code; e.status = res.status; e.details = data?.details; throw e; }
   return data;
 }
 export const commandId = () => crypto.randomUUID();

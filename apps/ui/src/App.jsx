@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AppShell, Burger, Group, NavLink, Text, Button, Loader, Center, Avatar, Menu } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut, Scissors, ClipboardList, Package, Contact } from 'lucide-react';
+import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut, Scissors, ClipboardList, Package, Contact, CalendarDays } from 'lucide-react';
 import { api } from './api.js';
 import { Brand } from './Brand.jsx';
 import { Setup, Login } from './screens/Auth.jsx';
@@ -14,10 +14,12 @@ import { Clients } from './screens/Clients.jsx';
 import { Barbers } from './screens/Barbers.jsx';
 import { Services } from './screens/Services.jsx';
 import { Products } from './screens/Products.jsx';
+import { Agenda } from './screens/Agenda.jsx';
 
 // Só aparece no menu o que já funciona e o que o perfil pode usar.
 const NAV = [
   { id: 'home', label: 'Início', icon: HomeIcon },
+  { id: 'agenda', label: 'Agenda', icon: CalendarDays, perm: 'agenda:read' },
   { id: 'clients', label: 'Clientes', icon: Contact, perm: 'clients:read' },
   { id: 'barbers', label: 'Barbeiros', icon: Scissors, perm: 'catalog:read' },
   { id: 'services', label: 'Serviços', icon: ClipboardList, perm: 'catalog:read' },
@@ -60,8 +62,9 @@ export default function App() {
       {nav.map(n => <NavLink key={n.id} label={n.label} leftSection={<n.icon size={18} />} active={current === n.id} className={current === n.id ? 'nav-active' : ''} onClick={() => go(n.id)} style={{ borderRadius: 8 }} />)}
       <Text size="xs" c="dimmed" mt="auto" p="xs">Não fiscal · dados locais</Text>
     </AppShell.Navbar>
-    <AppShell.Main style={{ maxWidth: 1240 }}>
+    <AppShell.Main style={{ maxWidth: current === 'agenda' ? 'none' : 1240 }}>
       {current === 'home' && <Home user={u} settings={settings} backup={backup} go={go} can={can} />}
+      {current === 'agenda' && <Agenda settings={settings} isAdmin={u.role === 'admin'} canWrite={can('agenda:write')} />}
       {current === 'clients' && <Clients />}
       {current === 'barbers' && <Barbers canEdit={can('catalog:write')} canTimeOff={can('timeoff:write')} shopCommissionBp={settings?.defaultCommissionBp} />}
       {current === 'services' && <Services canEdit={can('catalog:write')} shopCommissionBp={settings?.defaultCommissionBp} />}

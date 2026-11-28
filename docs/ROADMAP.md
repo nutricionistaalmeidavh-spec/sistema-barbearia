@@ -33,8 +33,19 @@
 - [ ] Mesclar clientes duplicados
 
 ## P2 Agenda
-- [ ] @mantine/schedule com uma coluna por barbeiro, arrastar e esticar
-- [ ] Status, encaixe, fila de espera, link wa.me
+- [x] Agenda do dia com `@mantine/schedule` (ResourcesDayView): uma linha por barbeiro, com a jornada e os bloqueios ao fundo
+- [x] Clicar num horário vazio para agendar; arrastar para remarcar ou trocar de barbeiro; esticar para mudar a duração
+- [x] Duração = soma dos serviços com a duração do barbeiro (RN-02); preço previsto congelado no agendamento
+- [x] Conflito bloqueado com sugestão de horários livres; encaixe só com senha do administrador (RN-01), registrado na auditoria
+- [x] Fora da jornada ou em bloqueio pede confirmação (RN-03); intervalo de limpeza respeitado (RN-04)
+- [x] Situações: agendado → confirmado → chegou → em atendimento → concluído; cancelar com motivo; falta só depois do horário (RN-05)
+- [x] Aviso de cliente com faltas (RN-07, limite nas configurações) e histórico de atendimentos do cliente
+- [x] Fila de espera com "Agendar" já preenchido
+- [x] Confirmar pelo WhatsApp (link wa.me com mensagem pronta)
+- [x] Script de captura da etapa (`scripts/capture-p2.mjs`)
+- [ ] Visão da semana por barbeiro (ResourcesWeekView)
+- [ ] Agendamento recorrente (ex.: toda sexta às 18h)
+- [ ] Visão em colunas verticais (o componente atual só tem linhas)
 
 ## P3 Comanda e caixa
 - [ ] Comanda com pagamento dividido, desconto com PIN, gorjeta, estorno
