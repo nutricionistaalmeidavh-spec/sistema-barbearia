@@ -19,6 +19,9 @@ import * as agenda from './agenda.mjs';
 import * as comanda from './comanda.mjs';
 import * as cash from './cash.mjs';
 import { setClock } from './clock.mjs';
+import * as stock from './stock.mjs';
+import * as commissions from './commissions.mjs';
+import * as reports from './reports.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../../package.json', import.meta.url)), 'utf8'));
 const uiDir = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
@@ -217,6 +220,25 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     if (m === 'POST' && route === '/api/cash/open') return write('cash:operate', () => cash.openCash(db, user, body), 201);
     if (m === 'POST' && route === '/api/cash/movements') return write('cash:operate', () => cash.addMovement(db, user, body), 201);
     if (m === 'POST' && route === '/api/cash/close') return write('cash:operate', () => cash.closeCash(db, user, body));
+
+    /* ---------- Estoque, comissões e relatórios ---------- */
+    const q = k => url.searchParams.get(k) ?? undefined;
+    if (m === 'GET' && route === '/api/stock') { need('stock:read'); return send(res, 200, stock.listStock(db, { includeInactive: inactive })); }
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/stock/${ID}$`)))) { need('stock:read'); return send(res, 200, stock.productHistory(db, hit[1])); }
+    if (m === 'POST' && route === '/api/stock/movements') return write('stock:write', () => stock.addStockMovement(db, user, body), 201);
+    if (m === 'GET' && route === '/api/commissions') { need('commission:manage'); return send(res, 200, commissions.pendingSummary(db, { to: q('to') })); }
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/commissions/${ID}$`)))) { need('commission:manage'); return send(res, 200, commissions.statement(db, hit[1], { to: q('to') })); }
+    if (m === 'POST' && route === '/api/advances') return write('commission:manage', () => commissions.addAdvance(db, user, body), 201);
+    if (m === 'DELETE' && (hit = route.match(new RegExp(`^/api/advances/${ID}$`)))) {
+      need('commission:manage');
+      const r = transact(db, route, { commandId: url.searchParams.get('commandId') }, () => commissions.removeAdvance(db, user, hit[1]));
+      return send(res, r.status, r.body);
+    }
+    if (m === 'GET' && route === '/api/payouts') { need('commission:manage'); return send(res, 200, commissions.listPayouts(db, { barberId: q('barberId') })); }
+    if (m === 'POST' && route === '/api/payouts') return write('commission:manage', () => commissions.closePayout(db, user, body), 201);
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/payouts/${ID}$`)))) { need('commission:manage'); return send(res, 200, commissions.getPayout(db, hit[1])); }
+    if (m === 'GET' && route === '/api/dashboard') { need('dashboard:read'); return send(res, 200, reports.dashboard(db, { day: q('day'), role: user.role })); }
+    if (m === 'GET' && route === '/api/reports') { need('reports:read'); return send(res, 200, reports.report(db, { from: q('from'), to: q('to') })); }
 
     return send(res, 404, { code: 'NOT_FOUND', message: 'Rota inexistente' });
   }

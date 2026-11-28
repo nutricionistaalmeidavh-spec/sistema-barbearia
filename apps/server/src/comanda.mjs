@@ -7,6 +7,9 @@ import { HttpError, bad, conflict, missing, requireString, checkRevision } from 
 import { audit } from './audit.mjs';
 import { computeTotals, settlePayments, itemCommission, METHODS } from '../../../packages/domain/src/comanda.mjs';
 import { requireOpenSession, movement } from './cash.mjs';
+import { saleMovements, refundMovements } from './stock.mjs';
+import { reverseOnRefund } from './commissions.mjs';
+import { dayBounds } from './clock.mjs';
 
 import { clockIso as iso } from './clock.mjs';
 const shop = db => db.prepare("SELECT max_discount_pct, default_commission_bp FROM shop_settings WHERE id='local'").get();
@@ -30,7 +33,8 @@ function view(db, r) {
 export function getComanda(db, id) { return view(db, db.prepare('SELECT * FROM comanda WHERE id=?').get(id) ?? missing('Comanda')); }
 
 export function listComandas(db, { day }) {
-  const rows = db.prepare(`SELECT * FROM comanda WHERE status='open' OR substr(COALESCE(closed_at, refunded_at, opened_at),1,10) >= ? ORDER BY status='open' DESC, number DESC LIMIT 200`).all(day);
+  let since; try { since = dayBounds(day)[0]; } catch { bad('Data inválida'); }
+  const rows = db.prepare(`SELECT * FROM comanda WHERE status='open' OR COALESCE(refunded_at, closed_at, opened_at) >= ? ORDER BY status='open' DESC, number DESC LIMIT 200`).all(since);
   return rows.map(r => view(db, r));
 }
 
@@ -144,6 +148,7 @@ export function closeComanda(db, actor, id, body) {
       ? itemCommission({ service: { commissionBp: it.p.commission_bp }, netCents: totals.lines[i].netCents })
       : { kind: 'pct', bp: 0, source: 'sem comissão', cents: 0 });
   writeItems(db, id, items, totals.lines, commissions);
+  saleMovements(db, actor, id, items); // RN-24: a venda baixa o estoque
   const insPay = db.prepare('INSERT INTO comanda_payment(comanda_id,position,method,amount_cents,received_cents,change_cents) VALUES(?,?,?,?,?,?)');
   payments.forEach((p, i) => { insPay.run(id, i, p.method, p.amountCents, p.receivedCents, p.changeCents); movement(db, session, actor, { kind: 'sale', method: p.method, amountCents: p.amountCents, comandaId: id }); });
   db.prepare("UPDATE comanda SET status='closed', subtotal_cents=?, discount_cents=?, total_cents=?, cash_session_id=?, closed_by=?, closed_at=?, revision=revision+1 WHERE id=?")
@@ -176,7 +181,8 @@ export function refundComanda(db, actor, id, body, { authorizeAdmin }) {
   const payments = db.prepare('SELECT method, amount_cents FROM comanda_payment WHERE comanda_id=?').all(id);
   for (const p of payments) movement(db, session, actor, { kind: 'refund', method: p.method, amountCents: -p.amount_cents, comandaId: id, reason });
   db.prepare("UPDATE comanda SET status='refunded', refunded_by=?, refunded_at=?, refund_reason=?, revision=revision+1 WHERE id=?").run(actor.id, iso(), reason, id);
-  db.prepare('UPDATE comanda_item SET commission_cents=0 WHERE comanda_id=?').run(id);
+  reverseOnRefund(db, actor, cur, reason);
+  refundMovements(db, actor, id);
   audit(db, id, 'COMANDA_REFUNDED', { number: cur.number, totalCents: cur.total_cents, reason, authorizedBy: approver.username }, actor.id);
   return getComanda(db, id);
 }
