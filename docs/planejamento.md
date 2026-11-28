@@ -286,7 +286,7 @@ Legenda: **MVP** = primeira versão utilizável · **V2** = logo depois · **Fut
 | UI | **React 19 + Vite** com **Mantine** (core, hooks, notifications, charts), **mantine-datatable**, **lucide-react**, **Recharts** | MIT | Mesmo kit de componentes do Nexus: telas, temas e componentes (`UIPrimitives`, `NexusTheme`) podem ser reaproveitados. |
 | Formulários e validação | Mantine Form + **Zod** | MIT | Integrado ao Mantine. |
 | Datas | **date-fns** (+ `@date-fns/tz`) | MIT | Leve e com locale pt-BR. A agenda é o único domínio novo pesado em datas. |
-| Agenda | **Componente próprio** (grade por barbeiro) com **dnd-kit** para arrastar | MIT | A visão "colunas por profissional" é paga no FullCalendar (Premium) e na maioria das libs. |
+| Agenda | **@mantine/schedule** (`ResourcesDayView`/`ResourcesWeekView`) + `@mantine/dates` + dayjs | MIT | Visão por barbeiro com arrastar entre colunas, bloqueio de sobreposição e redimensionar, do mesmo kit Mantine 9 do Nexus. Schedule-X e FullCalendar cobram pela visão por recurso. |
 | Impressão | ESC/POS por TCP e Winspool RAW (módulos `non-fiscal-service` e `windows-raw-printer` do Nexus) | MIT | Recibo não fiscal já pronto. |
 | Testes | `node --test` (core, API, UI) + scripts de QA em navegador (Playwright), como no Nexus | MIT/Apache | Mesmo `scripts/run-tests.mjs`. |
 | CI / build | **GitHub Actions** copiado do Nexus (`ci.yml`, `build-desktop.yml` com instalação silenciosa do NSIS num Windows limpo) | MIT | Repositório público = Actions grátis. |
@@ -388,7 +388,7 @@ auditoria(id, usuario_id, acao, entidade, entidade_id, dados_json, criado_em)
 |---|---|---|
 | 0. Fundação | Estrutura copiada do Nexus: Electron, host Node, banco e migrações, login, auditoria, backup, tema, CI com instalador | 3 a 5 dias |
 | 1. Cadastros | Barbeiros, jornadas, serviços, produtos, clientes, formas de pagamento | 1 a 2 semanas |
-| 2. Agenda | Grade por barbeiro, criar/mover/cancelar, bloqueios, status, fila de espera (parte nova) | 2 a 3 semanas |
+| 2. Agenda | @mantine/schedule por barbeiro, criar/mover/cancelar, bloqueios, status, fila de espera | 1 a 2 semanas |
 | 3. Comanda + caixa | Adaptar comanda, pagamentos divididos e caixa do Nexus | 1 semana |
 | 4. Comissões + estoque | Comissões, vales e fechamento (novo); estoque adaptado do Nexus | 1 a 2 semanas |
 | 5. Relatórios + backup | Painel do dia e relatórios; backup já vem da fundação | 1 semana |

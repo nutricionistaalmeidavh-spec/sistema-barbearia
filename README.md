@@ -24,6 +24,7 @@ Os motivos da escolha, as alternativas e os módulos reaproveitados do Nexus est
 ## Documentação
 
 - [Planejamento](docs/planejamento.md): funcionalidades (MVP vs. futuro), regras de negócio, UX, stack, modelo de dados e roadmap
+- [Reuso e open source](docs/reuse-sources.md): módulos artisys-*, código do Nexus e bibliotecas open source triadas por licença
 
 ## Desenvolvimento
 
