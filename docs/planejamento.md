@@ -1,6 +1,6 @@
 # Sistema para Barbearia: Documento de Planejamento
 
-> Versão 0.1 · 28/11/2026 · Status: rascunho para discussão
+> Versão 0.2 · 28/11/2026 (stack revisada após análise do PDV Nexus 2.0) · Status: rascunho para discussão
 
 ## 1. Visão geral
 
@@ -273,55 +273,53 @@ Legenda: **MVP** = primeira versão utilizável · **V2** = logo depois · **Fut
 
 ### 5.1 Recomendação
 
-> **Tauri 2 + React + TypeScript + SQLite**
+> **Mesma base do PDV Nexus 2.0: Electron + Node.js 22 (`node:sqlite`) + React 19/Vite + Mantine + SQLite**
+
+*Atualizado em 28/11/2026 depois da análise do [PDV Nexus 2.0](https://github.com/nutricionistaalmeidavh-spec/PDV-Nexus-2.0).* A primeira versão deste documento recomendava Tauri. Como o Nexus já resolve, testado e na mesma linha (local-first, SQLite, não fiscal, MIT), os problemas mais difíceis deste projeto (caixa, pagamentos divididos, estorno, auditoria, login de operador, backup/restauração, impressora térmica, instalador Windows), a recomendação passa a ser **reaproveitar a stack e os módulos do Nexus**. Isso economiza semanas e mantém um único jeito de trabalhar nos seus produtos.
 
 | Camada | Escolha | Licença | Por quê |
 |---|---|---|---|
-| Shell desktop | **Tauri 2** | MIT/Apache-2.0 | Instalador de ~5 a 15 MB e uso de memória baixo (usa o WebView do sistema). Ótimo para os PCs modestos de recepção. Roda em Windows, macOS e Linux. |
-| UI | **React 19 + TypeScript + Vite** | MIT | Maior ecossistema e mais fácil achar ajuda. |
-| Componentes | **shadcn/ui** (Radix) + **Tailwind CSS** | MIT | Componentes acessíveis, bonitos e que ficam no seu código (sem dependência travada). |
-| Navegação / estado do servidor | **TanStack Router** + **TanStack Query** | MIT | Rotas tipadas e cache de consultas ao banco. |
-| Formulários e validação | **React Hook Form** + **Zod** | MIT | Validação única, reaproveitada nas regras de negócio. |
-| Banco de dados | **SQLite** (modo WAL) | domínio público | Um arquivo só, zero instalação, extremamente confiável, fácil de fazer backup. |
-| Acesso ao banco | **tauri-plugin-sql** + **Drizzle ORM** (driver `sqlite-proxy`) com migrações | MIT/Apache | Tipagem do esquema em TypeScript e migrações versionadas. |
-| Datas | **date-fns** (+ `@date-fns/tz`) | MIT | Leve e com locale pt-BR. |
-| Agenda | **Componente próprio** (grade por barbeiro) com **dnd-kit** para arrastar | MIT | A visão "colunas por profissional" é paga no FullCalendar (Premium) e na maioria das libs. A grade é simples de fazer e fica do jeito da barbearia. |
-| Gráficos | **Recharts** | MIT | Simples para o painel e relatórios. |
-| PDF / impressão | **pdfmake** (recibos, extratos) | MIT | Gera PDF no próprio app, sem internet. |
-| Impressora térmica (V2) | comandos **ESC/POS** via Rust (crate `escpos`) | MIT | Recibo não fiscal em 58/80 mm. |
-| Atualização (V2) | **tauri-plugin-updater** + GitHub Releases | MIT/Apache | Atualização assinada e automática. |
-| Testes | **Vitest** (regras de negócio) + **Playwright** (fluxos) | MIT/Apache | Testar principalmente comissão, caixa e estoque. |
-| Qualidade | **Biome** (lint + format) | MIT | Uma ferramenta só, rápida. |
-| CI / build | **GitHub Actions** + `tauri-action` | MIT | Gera instaladores (.msi/.exe, .dmg, .AppImage) a cada versão. |
+| Shell desktop | **Electron** (`contextIsolation`, `sandbox`, sem `nodeIntegration`, CSP restritiva), igual ao `apps/desktop/main.cjs` do Nexus | MIT | Já validado no Nexus, com instalador NSIS (Windows) e AppImage (Linux) via **electron-builder**. |
+| Servidor local | **Node.js 22** com serviços de aplicação em `.mjs`, escutando só em `127.0.0.1` | MIT | Mesma organização do `apps/server` do Nexus: um host único que valida, autoriza e grava. |
+| Banco de dados | **SQLite** nativo do Node (`node:sqlite`), WAL, `foreign_keys=ON`, migrações `.sql` numeradas | domínio público | Sem dependência nativa para compilar; mesmo `db.mjs` do Nexus. |
+| Regras de negócio | Pacote `packages/core` em TypeScript/JS puro, sem framework | MIT | Igual ao `packages/core` do Nexus: fácil de testar. |
+| UI | **React 19 + Vite** com **Mantine** (core, hooks, notifications, charts), **mantine-datatable**, **lucide-react**, **Recharts** | MIT | Mesmo kit de componentes do Nexus: telas, temas e componentes (`UIPrimitives`, `NexusTheme`) podem ser reaproveitados. |
+| Formulários e validação | Mantine Form + **Zod** | MIT | Integrado ao Mantine. |
+| Datas | **date-fns** (+ `@date-fns/tz`) | MIT | Leve e com locale pt-BR. A agenda é o único domínio novo pesado em datas. |
+| Agenda | **Componente próprio** (grade por barbeiro) com **dnd-kit** para arrastar | MIT | A visão "colunas por profissional" é paga no FullCalendar (Premium) e na maioria das libs. |
+| Impressão | ESC/POS por TCP e Winspool RAW (módulos `non-fiscal-service` e `windows-raw-printer` do Nexus) | MIT | Recibo não fiscal já pronto. |
+| Testes | `node --test` (core, API, UI) + scripts de QA em navegador (Playwright), como no Nexus | MIT/Apache | Mesmo `scripts/run-tests.mjs`. |
+| CI / build | **GitHub Actions** copiado do Nexus (`ci.yml`, `build-desktop.yml` com instalação silenciosa do NSIS num Windows limpo) | MIT | Repositório público = Actions grátis. |
 
 ### 5.2 Alternativas consideradas
 | Opção | Prós | Contras | Quando escolher |
 |---|---|---|---|
-| **Electron** + React + better-sqlite3 | 100% JavaScript/TypeScript, ecossistema enorme, Chromium igual em todo lugar | Instalador de ~100 MB+, mais RAM | Se você não quiser encostar em Rust de jeito nenhum e o PC da barbearia for bom |
-| **Flutter Desktop** + Drift (SQLite) | UI nativa e rápida, um código para desktop e mobile | Dart, ecossistema desktop menor | Se o plano for app mobile cedo |
-| **.NET (Avalonia/WPF)** + EF Core | Muito maduro para "sistema de balcão" no Windows | Menos moderno para UI web-like; WPF só Windows | Se você já domina C# |
-| **Wails** (Go) + React | Leve como Tauri | Comunidade menor | Se você já domina Go |
+| **Tauri 2** + React + SQLite | Instalador de ~10 MB, pouca RAM | Não reaproveita o servidor Node do Nexus; Rust para hardware | Se o PC alvo for muito fraco e o reaproveitamento não importar |
+| **Flutter Desktop** + Drift (SQLite) | UI nativa, um código para desktop e mobile | Dart, nada reaproveitado | Se o plano for app mobile nativo cedo |
+| **.NET (Avalonia/WPF)** + EF Core | Muito maduro para balcão no Windows | Nada reaproveitado | Se você já domina C# |
 
-**Por que Tauri e não Electron:** para uma barbearia, o computador da recepção costuma ser simples e às vezes antigo. Tauri entrega um app leve e rápido, com instalador pequeno, e o Rust só entra em pontos pontuais (backup, impressora); quase todo o código fica em TypeScript. Se em algum momento o Rust virar barreira, a UI em React migra para Electron sem reescrever as telas.
+**Por que Electron e não Tauri agora:** o custo do Electron (instalador maior, mais RAM) é real, mas pequeno para um PC de recepção com Windows 10/11 e 4 GB+ de RAM. O ganho de reaproveitar um código seu, já testado em CI no Windows, é bem maior.
 
-### 5.3 Arquitetura
+### 5.3 Arquitetura (igual à do Nexus, com os módulos da barbearia)
 ```
-┌──────────────────── App Tauri ────────────────────┐
-│  UI (React)                                        │
-│   telas → hooks (TanStack Query)                   │
-│        ↓                                           │
-│  Domínio (TypeScript puro, testado com Vitest)     │
-│   agenda · comanda · comissão · caixa · estoque    │
-│        ↓                                           │
-│  Repositórios (Drizzle) ── tauri-plugin-sql ──┐    │
-│                                               ↓    │
-│  Núcleo Rust: backup, restauração,      SQLite     │
-│  impressão, atualização, arquivos   (barbearia.db) │
-└────────────────────────────────────────────────────┘
+┌──────────────────────── App Electron ────────────────────────┐
+│  UI React + Mantine (renderer, sandbox)                        │
+│        │ IPC com métodos nomeados / HTTP em 127.0.0.1          │
+│        ↓                                                       │
+│  Host Node.js: serviços de aplicação                           │
+│   autentica operador · valida · idempotência · transação       │
+│        ↓                                                       │
+│  packages/core: agenda · comanda · comissão · caixa · estoque  │
+│        ↓                                                       │
+│  SQLite (escritor único, WAL)   Outbox → impressora / avisos   │
+└────────────────────────────────────────────────────────────────┘
+   (V2) Celular/tablet do barbeiro na LAN → HTTPS + pareamento por PIN
 ```
-- **Regras de negócio em TypeScript puro**, sem depender de React nem do banco, para testar fácil.
-- **Operações críticas em transação** (fechar comanda = itens + pagamentos + comissões + estoque, tudo ou nada).
-- Banco em `%APPDATA%/sistema-barbearia/` (Windows) ou equivalente; backups em subpasta `backups/`.
+- **Escritor único** (ADR 0001 do Nexus): só o host grava no banco. Nunca compartilhar o `.db` por pasta de rede.
+- **Comandos idempotentes**: toda operação que grava (fechar comanda, pagar, estornar, fechar caixa) recebe um `commandId`; repetir o mesmo comando devolve a resposta gravada (`command_receipt`). Isso evita cobrança dupla por clique duplo.
+- **Revisão otimista** nos agendamentos e comandas (`revision` inteiro), para quando houver mais de uma tela/dispositivo.
+- **IDs UUID**, valores em centavos, preço e nome congelados no item.
+- Banco em `~/.sistema-barbearia/barbearia.db` (mesmo padrão do Nexus), backups em `backups/`.
 
 ### 5.4 Modelo de dados inicial (resumo)
 ```
@@ -352,11 +350,35 @@ auditoria(id, usuario_id, acao, entidade, entidade_id, dados_json, criado_em)
 ```
 
 ### 5.5 Backup
-- Ao **fechar o caixa** e **uma vez por dia** ao abrir o app: `VACUUM INTO 'backups/barbearia-AAAA-MM-DD-HHmm.db'` (cópia consistente mesmo com o app aberto), compactado em `.zip`.
-- Mantém os últimos 30 diários + 12 mensais.
+- Reaproveitar o `db.mjs` e o `restore.mjs` do Nexus: `VACUUM INTO` num arquivo temporário, `PRAGMA integrity_check` e `foreign_key_check`, e só então renomear para o nome final. Também o **snapshot automático antes de cada migração**.
+- Ao **fechar o caixa** e **uma vez por dia** ao abrir o app, mantendo os últimos 30 diários + 12 mensais.
 - Pasta de destino extra configurável (pen drive, pasta do Google Drive/OneDrive). Aviso na tela inicial se o último backup tem mais de 2 dias.
-- Restaurar: escolher o arquivo → o app valida, faz uma cópia de segurança do banco atual e troca.
-- Senha opcional no backup (V2).
+- Restaurar: inspecionar o arquivo (versão, integridade), copiar o banco atual por segurança e trocar.
+
+### 5.6 O que aproveitar do PDV Nexus 2.0
+
+| Do Nexus | Uso na barbearia | Como |
+|---|---|---|
+| `db.mjs`, `migrations/`, `restore.mjs`, `system-maintenance.mjs` | Banco, migrações, backup e restauração | Copiar quase igual |
+| `operator-auth.mjs` (scrypt, sessões locais, perfis) | Login de Admin/Recepção/Barbeiro | Copiar e trocar os perfis |
+| `audit-service.mjs` + `command_receipt` (idempotência) + revisão | Auditoria de descontos, estornos, cancelamentos | Copiar |
+| `cash-service.mjs` (abertura, sangria, suprimento, fechamento) | Caixa | Copiar quase igual |
+| `partial-payments.mjs`, `refunds.mjs`, `item-refunds.mjs` | Pagamento dividido, estorno de comanda/item | Adaptar: estorno também anula comissões |
+| `order-lifecycle.mjs`, `order-lines.mjs`, `packages/core/src/order.ts` | Comanda (itens, descontos, totais em centavos) | Adaptar: item de serviço tem `barbeiro_id` |
+| `inventory.mjs`, `purchases.mjs` (razão de movimentos, custo médio) | Estoque de produtos | Simplificar: sem fichas técnicas no MVP |
+| `non-fiscal-service.mjs`, `windows-raw-printer.mjs` | Recibo não fiscal (V2) | Copiar |
+| `sales-export.mjs` (CSV/JSON) | Exportar vendas para o contador | Copiar |
+| `management-intelligence.mjs`, `BusinessIntelligence.jsx` | Painel e relatórios | Adaptar indicadores (ocupação, ticket médio por barbeiro) |
+| `device-pairing.mjs`, `lan-security.mjs` | (V2) celular do barbeiro vê a própria agenda na LAN | Copiar quando chegar a V2 |
+| `commercial-license.mjs`, `package-edition.mjs` | Edição livre vs. comercial, se for vender | Copiar se a resposta da decisão 1 (seção 7) for "vender" |
+| `UIPrimitives.jsx`, `NexusTheme.jsx`, `theme.css`, regras de UX da `DIRECAO_VISUAL.md` | Layout, tema, estados de loading/erro/conflito, proteção contra clique duplo | Copiar e trocar a identidade visual |
+| `.github/workflows/*` | CI e instalador Windows testado | Copiar |
+
+**O que não serve** e fica de fora: mesas, KDS/cozinha, delivery, pizzaria, cardápio QR, tablets de mesa, balança, multiunidade.
+
+**O que é novo** e não existe no Nexus: agenda por barbeiro, jornadas e bloqueios, fila de espera, cadastro e histórico de clientes, comissões com vales e fechamento de período.
+
+**Forma de reaproveitar:** no começo, **copiar** os módulos necessários para este repositório (ambos são MIT e seus), registrando de qual commit do Nexus veio cada um. Se os dois produtos continuarem evoluindo juntos, extrair depois um pacote comum (ex.: `@artisys/local-core`) com banco, auth, auditoria, caixa e backup.
 
 ---
 
@@ -364,15 +386,15 @@ auditoria(id, usuario_id, acao, entidade, entidade_id, dados_json, criado_em)
 
 | Etapa | Entregas | Estimativa (1 dev, meio período) |
 |---|---|---|
-| 0. Fundação | Projeto Tauri + React, banco e migrações, layout, login por PIN, configurações básicas, CI gerando instalador | 1 a 2 semanas |
+| 0. Fundação | Estrutura copiada do Nexus: Electron, host Node, banco e migrações, login, auditoria, backup, tema, CI com instalador | 3 a 5 dias |
 | 1. Cadastros | Barbeiros, jornadas, serviços, produtos, clientes, formas de pagamento | 1 a 2 semanas |
-| 2. Agenda | Grade por barbeiro, criar/mover/cancelar, bloqueios, status, fila de espera | 2 a 3 semanas |
-| 3. Comanda + caixa | Comanda, pagamentos divididos, abertura/fechamento de caixa, sangria/suprimento | 2 semanas |
-| 4. Comissões + estoque | Cálculo, vales, fechamento de período; movimentos de estoque | 2 semanas |
-| 5. Relatórios + backup | Painel do dia, relatórios principais, backup automático e restauração | 1 a 2 semanas |
+| 2. Agenda | Grade por barbeiro, criar/mover/cancelar, bloqueios, status, fila de espera (parte nova) | 2 a 3 semanas |
+| 3. Comanda + caixa | Adaptar comanda, pagamentos divididos e caixa do Nexus | 1 semana |
+| 4. Comissões + estoque | Comissões, vales e fechamento (novo); estoque adaptado do Nexus | 1 a 2 semanas |
+| 5. Relatórios + backup | Painel do dia e relatórios; backup já vem da fundação | 1 semana |
 | 6. Piloto | Uso real em uma barbearia por 2 a 4 semanas, correções | 2 a 4 semanas |
 
-**MVP utilizável: ~3 meses.** Depois: V2 (impressora térmica, contas a pagar/receber, fiado, aniversariantes, exportação, atualização automática).
+**MVP utilizável: ~2 meses** (antes ~3, graças ao reaproveitamento do Nexus). Depois: V2 (impressora térmica, contas a pagar/receber, fiado, aniversariantes, exportação, atualização automática).
 
 ---
 
@@ -381,4 +403,5 @@ auditoria(id, usuario_id, acao, entidade, entidade_id, dados_json, criado_em)
 2. **Mais de um computador** na mesma barbearia já no início? (Se sim, a arquitetura de rede local precisa entrar mais cedo.)
 3. **Sistema operacional** dos PCs alvo (provavelmente Windows 10/11).
 4. **Emissão fiscal**: alguma barbearia alvo precisa de NFS-e/NFC-e logo? (Normalmente fica com o contador ou um emissor externo.)
-5. **Nome e identidade visual** do produto.
+5. **Nome e identidade visual** do produto. Será um produto da linha Nexus/ArtiSys (ex.: "Nexus Barber"), com a mesma licença e edições?
+6. **Código compartilhado com o Nexus**: copiar os módulos (recomendado para começar) ou criar já um pacote comum?
