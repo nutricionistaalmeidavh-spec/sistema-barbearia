@@ -1,0 +1,65 @@
+# Instalação e homologação no PC da barbearia
+
+Roteiro para a primeira instalação de verdade. Leva uns 40 minutos. Marque cada item; o que falhar vira issue no GitHub com print.
+
+## 1. Antes de ir
+
+- [ ] PC com Windows 10 ou 11 de 64 bits, 4 GB de RAM ou mais, 1 GB livre no disco.
+- [ ] Baixar o instalador `Nexus-Barber-Setup-<versão>.exe` da última release publicada no GitHub (aba Releases).
+- [ ] Edição comercial: gerar o instalador com `npm run build:edition -- --public-key <publica.pem> --support "<seu WhatsApp>"` e levar num pen drive.
+- [ ] Pen drive para a cópia extra de backup.
+- [ ] Planilha de clientes da barbearia exportada em CSV (Excel: Salvar como › CSV UTF-8).
+
+## 2. Instalar
+
+- [ ] Rodar o instalador. O Windows mostra "O Windows protegeu o computador" porque o instalador ainda não é assinado: clicar em **Mais informações › Executar assim mesmo**.
+- [ ] Manter a pasta padrão. Marcar o atalho na área de trabalho.
+- [ ] Abrir o Nexus Barber. Criar o administrador (nome do dono, senha de 12+ caracteres). **Anotar a senha num lugar seguro**: não existe "esqueci a senha" sem outro administrador.
+- [ ] Os dados ficam em `%APPDATA%\Nexus Barber\` (banco `barbearia.db`, pasta `backups`, `instalacao.json`).
+
+## 3. Licença (só edição comercial)
+
+- [ ] Abrir **Sobre e licença** e copiar o código da instalação (formato `XXXX-XXXX-XXXX`).
+- [ ] No seu PC: `npm run license -- issue --key <privada.pem> --customer "Nome da barbearia" --device XXXX-XXXX-XXXX --expires 2027-12-31`.
+- [ ] Colar a chave na tela e clicar em **Ativar**. Deve aparecer "Licenciado para …".
+- [ ] Sem ativar, o sistema funciona 14 dias e depois fica só para consulta (backup continua liberado).
+
+## 4. Configurar (com o dono)
+
+- [ ] Configurações: nome, telefone, intervalo da agenda, desconto máximo, comissão padrão, bloquear venda sem estoque.
+- [ ] Barbeiros com jornada e cor; serviços e combos; produtos com custo.
+- [ ] Estoque: dar entrada da contagem inicial.
+- [ ] Clientes: importar o CSV e conferir a prévia antes de confirmar.
+- [ ] Criar o usuário da recepção e entrar com ele para conferir que não vê comissões nem relatórios.
+
+## 5. Teste de um dia (homologação)
+
+Fazer com dados reais de um dia, junto com a recepção:
+
+- [ ] Abrir o caixa com o troco.
+- [ ] Agendar, encaixar (pede senha do admin), marcar chegada e falta.
+- [ ] Fechar comandas com dinheiro, Pix, cartão e pagamento dividido; com desconto e gorjeta.
+- [ ] Vender produto e ver a baixa no estoque.
+- [ ] Estornar uma comanda de teste (pede motivo).
+- [ ] Sangria e reforço; fechar o caixa contando a gaveta.
+- [ ] Início: faturamento do dia bate com o caixa.
+- [ ] Comissões: extrato de um barbeiro, salvar o PDF e conferir os valores com o dono.
+- [ ] Relatórios: exportar o CSV e abrir no Excel (acentos e valores certos).
+
+## 6. Backup e restauração
+
+- [ ] Backup: **Fazer backup agora**. Copiar o arquivo da pasta `backups` para o pen drive.
+- [ ] Lançar algo de teste, depois **Restaurar** o backup que acabou de fazer (pede a senha). O sistema reinicia e o lançamento de teste some.
+- [ ] Na lista aparece "Antes de restaurar": restaurar ele traz o lançamento de volta. Depois apagar o teste.
+- [ ] Combinar com o dono: copiar a pasta `backups` para o pen drive ou para uma pasta do Google Drive toda semana.
+
+## 7. Atualização
+
+- [ ] Sobre e licença › **Procurar atualização**: deve dizer "versão mais nova" (com internet).
+- [ ] Quando sair uma versão nova: você cria a tag (`git tag v0.9.1 && git push origin v0.9.1`), o GitHub gera um rascunho de release, você confere e clica em **Publish release**. A barbearia baixa sozinha e instala ao fechar o sistema. O banco é copiado antes de qualquer migração.
+
+## 8. Fechamento da homologação
+
+- [ ] Desligar o PC sem fechar o sistema (simular queda de energia) e abrir de novo: os dados do dia estão lá.
+- [ ] Anotar o que a recepção achou difícil (vira ajuste de tela).
+- [ ] Tudo certo: subir a versão para 1.0.0 e publicar.

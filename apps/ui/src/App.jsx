@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { AppShell, Burger, Group, NavLink, Text, Button, Loader, Center, Avatar, Menu } from '@mantine/core';
+import { AppShell, Burger, Group, NavLink, Text, Button, Loader, Center, Avatar, Menu, Alert } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut, Scissors, ClipboardList, Package, Contact, CalendarDays, ReceiptText, Banknote, Boxes, Percent, ChartColumn } from 'lucide-react';
+import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut, Scissors, ClipboardList, Package, Contact, CalendarDays, ReceiptText, Banknote, Boxes, Percent, ChartColumn, Info } from 'lucide-react';
 import { api } from './api.js';
 import { Brand } from './Brand.jsx';
 import { Setup, Login } from './screens/Auth.jsx';
@@ -20,6 +20,7 @@ import { Caixa } from './screens/Caixa.jsx';
 import { Estoque } from './screens/Estoque.jsx';
 import { Comissoes } from './screens/Comissoes.jsx';
 import { Relatorios } from './screens/Relatorios.jsx';
+import { Sobre, useUpdate } from './screens/Sobre.jsx';
 
 // Só aparece no menu o que já funciona e o que o perfil pode usar.
 const NAV = [
@@ -38,6 +39,7 @@ const NAV = [
   { id: 'users', label: 'Usuários', icon: UsersIcon, perm: 'operators:manage' },
   { id: 'backup', label: 'Backup', icon: DatabaseBackup, perm: 'backup:manage' },
   { id: 'audit', label: 'Auditoria', icon: ScrollText, perm: 'audit:read' },
+  { id: 'sobre', label: 'Sobre e licença', icon: Info },
 ];
 const pageFromHash = () => (location.hash || '#home').slice(1);
 const [pageOf, subOf] = [h => h.split('/')[0], h => h.split('/')[1] ?? null];
@@ -49,7 +51,9 @@ export default function App() {
   useEffect(() => { refresh(); const h = () => setPage(pageFromHash()); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, [refresh]);
   const can = p => status?.permissions?.includes(p);
   const loadBackup = useCallback(() => can('backup:manage') ? api('/api/backups').then(setBackup) : Promise.resolve(), [status]);
-  useEffect(() => { if (status?.user) { api('/api/settings').then(setSettings); loadBackup(); } }, [status]);
+  const [license, setLicense] = useState(null), update = useUpdate();
+  const loadLicense = useCallback(() => api('/api/license').then(setLicense).catch(() => {}), []);
+  useEffect(() => { if (status?.user) { api('/api/settings').then(setSettings); loadBackup(); loadLicense(); } }, [status]);
   const go = id => { location.hash = id; close(); };
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); location.hash = 'home'; refresh(); };
 
@@ -74,6 +78,9 @@ export default function App() {
       <Text size="xs" c="dimmed" mt="auto" p="xs">Não fiscal · dados locais</Text>
     </AppShell.Navbar>
     <AppShell.Main style={{ maxWidth: current === 'agenda' ? 'none' : 1240 }}>
+      {license && !license.licensed && current !== 'sobre' && <Alert id="lic-banner" color="red" variant="light" mb="md" title="Sistema só para consulta">{license.message} <Button size="xs" variant="subtle" onClick={() => go('sobre')}>Ativar a licença</Button></Alert>}
+      {license?.mode === 'trial' && license.daysLeft <= 5 && current !== 'sobre' && <Alert color="artisys" variant="light" mb="md">Faltam {license.daysLeft} dia(s) do período de teste. <Button size="xs" variant="subtle" onClick={() => go('sobre')}>Ativar a licença</Button></Alert>}
+      {update?.status === 'ready' && current !== 'sobre' && <Alert id="up-banner" color="teal" variant="light" mb="md" title={`Versão ${update.version} pronta`}>Instala sozinha ao fechar o sistema. <Button size="xs" variant="subtle" onClick={() => window.nexusDesktop.installUpdate()}>Reiniciar e atualizar agora</Button></Alert>}
       {current === 'home' && <Home user={u} settings={settings} backup={backup} go={go} can={can} />}
       {current === 'agenda' && <Agenda settings={settings} isAdmin={u.role === 'admin'} canWrite={can('agenda:write')} canComanda={can('comanda:write')} go={go} />}
       {current === 'comandas' && <Comandas me={u} selectedId={subOf(page)} go={go} />}
@@ -89,6 +96,7 @@ export default function App() {
       {current === 'users' && <Users me={u} roles={status.roles} />}
       {current === 'backup' && <Backup backup={backup} reload={loadBackup} />}
       {current === 'audit' && <Audit />}
+      {current === 'sobre' && <Sobre license={license} reloadLicense={loadLicense} canEdit={can('settings:write')} update={update} />}
     </AppShell.Main>
   </AppShell>;
 }

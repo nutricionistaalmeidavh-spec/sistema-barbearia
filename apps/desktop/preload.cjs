@@ -3,4 +3,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('nexusDesktop', {
   savePdf: fileName => ipcRenderer.invoke('nexus:save-pdf', String(fileName ?? 'documento.pdf')),
+  relaunch: () => ipcRenderer.invoke('nexus:relaunch'),
+  updateState: () => ipcRenderer.invoke('nexus:update-state'),
+  checkUpdate: () => ipcRenderer.invoke('nexus:update-check'),
+  installUpdate: () => ipcRenderer.invoke('nexus:update-install'),
+  onUpdate: callback => {
+    const listener = (_e, state) => callback(state);
+    ipcRenderer.on('nexus:update', listener);
+    return () => ipcRenderer.removeListener('nexus:update', listener);
+  },
 });

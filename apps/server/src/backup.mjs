@@ -6,10 +6,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { vacuumInto } from './db.mjs';
+import { BACKUP_FILE } from './restore.mjs';
 
 const NAME = /^barbearia-(daily|manual)-(\d{4})-(\d{2})-(\d{2})-(\d{6})\.db$/;
 const pad = n => String(n).padStart(2, '0');
 const fileStamp = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
+/** Data do backup pelo nome do arquivo (hora local de quando foi feito); a data do arquivo muda ao copiar. */
+function whenOf(f) {
+  const m = f.match(/(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})\.db$/);
+  if (m) return new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).toISOString();
+  const ms = f.match(/^antes-da-v\d+-de-v\d+-(\d{13})\.db$/);
+  return ms ? new Date(Number(ms[1])).toISOString() : null;
+}
 
 export function backupDir(db) { return path.join(path.dirname(db.location()), 'backups'); }
 
@@ -31,8 +40,10 @@ export function createBackup(db, kind = 'manual', now = new Date(), extraDir = n
 export function listBackups(db) {
   const dir = backupDir(db);
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter(f => NAME.test(f) || /^antes-da-v/.test(f)).sort().reverse()
-    .map(f => ({ fileName: f, bytes: fs.statSync(path.join(dir, f)).size, kind: NAME.exec(f)?.[1] ?? 'pre-migration' }));
+  return fs.readdirSync(dir).filter(f => BACKUP_FILE.test(f)).map(f => {
+    const st = fs.statSync(path.join(dir, f));
+    return { fileName: f, bytes: st.size, createdAt: whenOf(f) ?? st.mtime.toISOString(), kind: NAME.exec(f)?.[1] ?? (f.startsWith('antes-da-restauracao') ? 'pre-restore' : 'pre-migration') };
+  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.fileName.localeCompare(a.fileName));
 }
 
 export function lastBackupAt(db) {

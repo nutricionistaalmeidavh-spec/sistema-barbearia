@@ -71,3 +71,6 @@ Licenças conferidas nas páginas oficiais em 28/11/2026: Mantine Schedule (MIT,
 | 2026-11-28 | PDV-Nexus-2.0@f3debcb | MIT | apps/server/src/commands.mjs, audit.mjs, http-errors.mjs | Praticamente igual |
 | 2026-11-28 | PDV-Nexus-2.0@f3debcb | MIT | apps/server/src/restore.mjs | Validação de versão pelas migrações deste app |
 | 2026-11-28 | @mantine/core, hooks, notifications 9.8.3; react 19.3.1; lucide-react 1.77.0; vite 8.4.0 | MIT / ISC | apps/ui | Dependências pinadas |
+| 2026-11-28 | utilidades@9414210 modules/artisys-licensing 0.1.0 | MIT | apps/server/src/vendor/artisys-licensing.mjs | Cópia sem mudança (Ed25519 offline: produto, validade, instalação) |
+| 2026-11-28 | PDV-Nexus-2.0@f3debcb scripts/package-edition.mjs | MIT | scripts/package-edition.mjs | Ideia do manifesto temporário com chave pública; aqui a licença é offline (sem servidor central) |
+| 2026-11-28 | electron-updater 6.8.11 | MIT | apps/desktop/main.cjs | Atualização pelo GitHub Releases (só release publicada) |
