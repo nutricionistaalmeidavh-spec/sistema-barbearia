@@ -6,7 +6,7 @@ const ROADMAP = [
   { icon: ShieldCheck, name: 'Fundação', text: 'Primeiro acesso, perfis, auditoria, configurações e backup', done: true },
   { icon: Users, name: 'Cadastros', text: 'Barbeiros, jornadas, serviços, produtos e clientes', done: true },
   { icon: CalendarDays, name: 'Agenda', text: 'Um quadro por barbeiro, arrastar para remarcar, fila de espera', done: true },
-  { icon: ReceiptText, name: 'Comanda e caixa', text: 'Fechar conta, pagamento dividido, abertura e fechamento de caixa' },
+  { icon: ReceiptText, name: 'Comanda e caixa', text: 'Fechar conta, pagamento dividido, abertura e fechamento de caixa', done: true },
   { icon: Percent, name: 'Comissões', text: 'Cálculo automático, vales e fechamento do período' },
   { icon: Package, name: 'Estoque e relatórios', text: 'Baixa na venda, alerta de mínimo, painel do dia' },
 ];
@@ -19,7 +19,7 @@ export function Home({ user, settings, backup, go, can }) {
       {backup.lastBackupAt ? `O último backup foi em ${fmtDateTime(backup.lastBackupAt)}.` : 'Ainda não há nenhum backup.'} <Button size="xs" variant="subtle" onClick={() => go('backup')}>Fazer agora</Button>
     </Alert>}
     <Paper p="lg" withBorder>
-      <Group justify="space-between" mb="sm"><Title order={4}>O que já funciona e o que vem a seguir</Title><Badge variant="light">Versão 0.3</Badge></Group>
+      <Group justify="space-between" mb="sm"><Title order={4}>O que já funciona e o que vem a seguir</Title><Badge variant="light">Versão 0.4</Badge></Group>
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
         {ROADMAP.map(r => <Group key={r.name} align="flex-start" wrap="nowrap" gap="sm">
           <ThemeIcon variant={r.done ? 'filled' : 'light'} color={r.done ? 'artisys' : 'gray'} size={38} radius="md"><r.icon size={20} /></ThemeIcon>

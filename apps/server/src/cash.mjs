@@ -6,7 +6,7 @@ import { HttpError, bad, conflict, missing, requireString } from './http-errors.
 import { audit } from './audit.mjs';
 import { expectedByMethod, METHODS } from '../../../packages/domain/src/comanda.mjs';
 
-const iso = () => new Date().toISOString();
+import { clockIso as iso } from './clock.mjs';
 const cents = (v, label) => { if (!Number.isSafeInteger(v) || v < 0 || v > 100_000_000) bad(`${label} inválido`); return v; };
 
 export function openSession(db) { return db.prepare("SELECT * FROM cash_session WHERE status='open'").get() ?? null; }

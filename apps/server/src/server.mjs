@@ -18,6 +18,7 @@ import * as clients from './clients.mjs';
 import * as agenda from './agenda.mjs';
 import * as comanda from './comanda.mjs';
 import * as cash from './cash.mjs';
+import { setClock } from './clock.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../../package.json', import.meta.url)), 'utf8'));
 const uiDir = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
@@ -55,6 +56,7 @@ function serveUi(res, route) {
 }
 
 export function createApp({ dataPath = defaultDataPath(), now = () => new Date(), autoBackup = true } = {}) {
+  setClock(now);
   const db = openDatabase(dataPath);
   const auth = createAuth(db);
   let server, origin, timer;

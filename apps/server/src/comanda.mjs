@@ -8,7 +8,7 @@ import { audit } from './audit.mjs';
 import { computeTotals, settlePayments, itemCommission, METHODS } from '../../../packages/domain/src/comanda.mjs';
 import { requireOpenSession, movement } from './cash.mjs';
 
-const iso = () => new Date().toISOString();
+import { clockIso as iso } from './clock.mjs';
 const shop = db => db.prepare("SELECT max_discount_pct, default_commission_bp FROM shop_settings WHERE id='local'").get();
 const wrap = fn => { try { return fn(); } catch (e) { if (e instanceof RangeError) bad(e.message); throw e; } };
 
