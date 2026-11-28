@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AppShell, Burger, Group, NavLink, Text, Button, Loader, Center, Avatar, Menu } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut, Scissors, ClipboardList, Package, Contact, CalendarDays, ReceiptText, Banknote } from 'lucide-react';
+import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut, Scissors, ClipboardList, Package, Contact, CalendarDays, ReceiptText, Banknote, Boxes, Percent, ChartColumn } from 'lucide-react';
 import { api } from './api.js';
 import { Brand } from './Brand.jsx';
 import { Setup, Login } from './screens/Auth.jsx';
@@ -17,6 +17,9 @@ import { Products } from './screens/Products.jsx';
 import { Agenda } from './screens/Agenda.jsx';
 import { Comandas } from './screens/Comandas.jsx';
 import { Caixa } from './screens/Caixa.jsx';
+import { Estoque } from './screens/Estoque.jsx';
+import { Comissoes } from './screens/Comissoes.jsx';
+import { Relatorios } from './screens/Relatorios.jsx';
 
 // Só aparece no menu o que já funciona e o que o perfil pode usar.
 const NAV = [
@@ -24,6 +27,9 @@ const NAV = [
   { id: 'agenda', label: 'Agenda', icon: CalendarDays, perm: 'agenda:read' },
   { id: 'comandas', label: 'Comandas', icon: ReceiptText, perm: 'comanda:write' },
   { id: 'caixa', label: 'Caixa', icon: Banknote, perm: 'cash:operate' },
+  { id: 'estoque', label: 'Estoque', icon: Boxes, perm: 'stock:read' },
+  { id: 'comissoes', label: 'Comissões', icon: Percent, perm: 'commission:manage' },
+  { id: 'relatorios', label: 'Relatórios', icon: ChartColumn, perm: 'reports:read' },
   { id: 'clients', label: 'Clientes', icon: Contact, perm: 'clients:read' },
   { id: 'barbers', label: 'Barbeiros', icon: Scissors, perm: 'catalog:read' },
   { id: 'services', label: 'Serviços', icon: ClipboardList, perm: 'catalog:read' },
@@ -72,6 +78,9 @@ export default function App() {
       {current === 'agenda' && <Agenda settings={settings} isAdmin={u.role === 'admin'} canWrite={can('agenda:write')} canComanda={can('comanda:write')} go={go} />}
       {current === 'comandas' && <Comandas me={u} selectedId={subOf(page)} go={go} />}
       {current === 'caixa' && <Caixa canHistory={can('cash:history')} />}
+      {current === 'estoque' && <Estoque canEdit={can('stock:write')} />}
+      {current === 'comissoes' && <Comissoes payoutId={subOf(page)} go={go} />}
+      {current === 'relatorios' && <Relatorios />}
       {current === 'clients' && <Clients />}
       {current === 'barbers' && <Barbers canEdit={can('catalog:write')} canTimeOff={can('timeoff:write')} shopCommissionBp={settings?.defaultCommissionBp} />}
       {current === 'services' && <Services canEdit={can('catalog:write')} shopCommissionBp={settings?.defaultCommissionBp} />}

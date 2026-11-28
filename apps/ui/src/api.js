@@ -15,3 +15,8 @@ export async function api(route, { method = 'GET', body } = {}) {
 export const commandId = () => crypto.randomUUID();
 export const fmtDateTime = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
 export const fmtBytes = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+/** Salva a tela atual em PDF: no app desktop pergunta onde salvar; no navegador abre a impressão ("Salvar como PDF"). */
+export async function savePdf(fileName) {
+  if (window.nexusDesktop?.savePdf) return window.nexusDesktop.savePdf(fileName);
+  window.print();
+}

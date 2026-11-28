@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Paper, Title, Text, TextInput, NumberInput, Select, Button, Stack, Group, SimpleGrid, Alert } from '@mantine/core';
+import { Paper, Title, Text, TextInput, NumberInput, Select, Button, Stack, Group, SimpleGrid, Alert, Switch } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { api, commandId } from '../api.js';
 
@@ -14,7 +14,7 @@ export function Settings({ settings, onSaved, canEdit }) {
     e.preventDefault(); if (busy) return;
     setBusy(true); setError('');
     try {
-      const saved = await api('/api/settings', { method: 'PUT', body: { commandId: commandId(), revision: settings.revision, displayName: f.displayName, phone: f.phone, slotMinutes: Number(f.slotMinutes), bufferMinutes: f.bufferMinutes, maxDiscountPct: f.maxDiscountPct, backupKeepDaily: f.backupKeepDaily, defaultCommissionBp: Math.round((Number(f.defaultCommissionBp) || 0)), noShowWarn: Number(f.noShowWarn) || 0 } });
+      const saved = await api('/api/settings', { method: 'PUT', body: { commandId: commandId(), revision: settings.revision, displayName: f.displayName, phone: f.phone, slotMinutes: Number(f.slotMinutes), bufferMinutes: f.bufferMinutes, maxDiscountPct: f.maxDiscountPct, backupKeepDaily: f.backupKeepDaily, defaultCommissionBp: Math.round((Number(f.defaultCommissionBp) || 0)), noShowWarn: Number(f.noShowWarn) || 0, blockNegativeStock: !!f.blockNegativeStock } });
       onSaved(saved); notifications.show({ color: 'teal', message: 'Configurações salvas' });
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
@@ -30,6 +30,7 @@ export function Settings({ settings, onSaved, canEdit }) {
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         <Select id="cfg-slot" label="Intervalo da grade" data={['5', '10', '15', '20', '30'].map(v => ({ value: v, label: v + ' minutos' }))} value={String(f.slotMinutes)} onChange={v => set('slotMinutes', Number(v))} disabled={!canEdit} allowDeselect={false} />
         <NumberInput id="cfg-noshow" label="Avisar quando o cliente tiver faltado" description="Número de faltas (0 = não avisar)" suffix=" faltas" min={0} max={20} value={f.noShowWarn} onChange={v => set('noShowWarn', Number(v) || 0)} disabled={!canEdit} />
+        <Switch id="cfg-negstock" mt="md" label="Bloquear venda de produto sem estoque" description="Desligado: vende e só avisa (o saldo fica negativo)." checked={!!f.blockNegativeStock} onChange={e => set('blockNegativeStock', e.currentTarget.checked)} disabled={!canEdit} />
         <NumberInput id="cfg-buffer" label="Intervalo entre atendimentos" description="Tempo de limpeza, em minutos" min={0} max={60} value={f.bufferMinutes} onChange={v => set('bufferMinutes', Number(v) || 0)} disabled={!canEdit} />
       </SimpleGrid>
       <Title order={4} mt="sm">Comissões</Title>

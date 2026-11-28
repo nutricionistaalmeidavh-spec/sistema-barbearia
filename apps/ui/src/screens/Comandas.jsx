@@ -13,7 +13,7 @@ export function Comandas({ me, selectedId, go }) {
   const [list, setList] = useState(null), [barbers, setBarbers] = useState([]), [services, setServices] = useState([]), [products, setProducts] = useState([]);
   const [cash, setCash] = useState(undefined);
   const load = () => Promise.all([api('/api/comandas').then(setList), api('/api/cash').then(r => setCash(r.current))]);
-  useEffect(() => { load(); api('/api/barbers').then(setBarbers); api('/api/services').then(setServices); api('/api/products').then(setProducts); }, []);
+  useEffect(() => { load(); api('/api/barbers').then(setBarbers); api('/api/services').then(setServices); api('/api/stock').then(setProducts); }, []);
   const selected = list?.find(c => c.id === selectedId);
   const open = list?.filter(c => c.status === 'open') ?? [], done = list?.filter(c => c.status !== 'open') ?? [];
   const select = id => go(id ? `comandas/${id}` : 'comandas');
@@ -105,7 +105,7 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
       <Select id="cmd-barber" label="Barbeiro" data={barbers.map(b => ({ value: b.id, label: b.name }))} value={addSvc.barberId} onChange={v => setAddSvc({ ...addSvc, barberId: v })} w={170} allowDeselect={false} />
       <Button id="cmd-add-svc" variant="light" onClick={addService} disabled={!addSvc.serviceId}>Adicionar</Button>
       <Select id="cmd-prd" label="Produto (nome ou código de barras)" placeholder="Buscar" searchable value={null} onChange={addProduct} w={300} leftSection={<Package size={14} />}
-        data={products.map(p => ({ value: p.id, label: `${p.name} · ${brl(p.priceCents)}${p.barcode ? ' · ' + p.barcode : ''}` }))} />
+        data={products.map(p => ({ value: p.id, label: `${p.name} · ${brl(p.priceCents)} · estoque ${p.balance}${p.barcode ? ' · ' + p.barcode : ''}` }))} />
     </Group>}
 
     <ScrollArea><Table verticalSpacing={6} miw={620}>

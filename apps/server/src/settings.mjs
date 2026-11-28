@@ -7,6 +7,7 @@ const view = r => ({
   bufferMinutes: r.buffer_minutes, maxDiscountPct: r.max_discount_pct, backupKeepDaily: r.backup_keep_daily,
   defaultCommissionBp: r.default_commission_bp,
   noShowWarn: r.no_show_warn,
+  blockNegativeStock: r.block_negative_stock === 1,
   revision: r.revision, updatedAt: r.updated_at,
 });
 export function readSettings(db) { return view(db.prepare("SELECT * FROM shop_settings WHERE id='local'").get()); }
@@ -24,11 +25,12 @@ export function updateSettings(db, actor, body) {
     backup_keep_daily: requireInt(body.backupKeepDaily ?? cur.backup_keep_daily, 'Backups diários mantidos', 3, 365),
     default_commission_bp: requireInt(body.defaultCommissionBp ?? cur.default_commission_bp, 'Comissão padrão (pontos-base)', 0, 10000),
     no_show_warn: requireInt(body.noShowWarn ?? cur.no_show_warn, 'Faltas para avisar', 0, 20),
+    block_negative_stock: body.blockNegativeStock === undefined ? cur.block_negative_stock : (body.blockNegativeStock === true ? 1 : body.blockNegativeStock === false ? 0 : bad('Bloquear estoque negativo deve ser sim ou não')),
   };
   if (![5, 10, 15, 20, 30].includes(next.slot_minutes)) bad('Intervalo da agenda deve ser 5, 10, 15, 20 ou 30 minutos');
-  db.prepare(`UPDATE shop_settings SET display_name=?,phone=?,slot_minutes=?,buffer_minutes=?,max_discount_pct=?,backup_keep_daily=?,default_commission_bp=?,no_show_warn=?,
+  db.prepare(`UPDATE shop_settings SET display_name=?,phone=?,slot_minutes=?,buffer_minutes=?,max_discount_pct=?,backup_keep_daily=?,default_commission_bp=?,no_show_warn=?,block_negative_stock=?,
     revision=revision+1,updated_at=? WHERE id='local'`)
-    .run(next.display_name, next.phone, next.slot_minutes, next.buffer_minutes, next.max_discount_pct, next.backup_keep_daily, next.default_commission_bp, next.no_show_warn, new Date().toISOString());
+    .run(next.display_name, next.phone, next.slot_minutes, next.buffer_minutes, next.max_discount_pct, next.backup_keep_daily, next.default_commission_bp, next.no_show_warn, next.block_negative_stock, new Date().toISOString());
   const changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => cur[k] !== v));
   audit(db, 'settings', 'SETTINGS_UPDATED', changed, actor.id);
   return readSettings(db);
