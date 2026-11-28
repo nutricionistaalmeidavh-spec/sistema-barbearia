@@ -35,7 +35,7 @@ export function Products({ canEdit }) {
   }
 
   return <Stack gap="lg">
-    <PageHeader title="Produtos" text="Pomadas, óleos e bebidas vendidos na comanda. O estoque e a baixa automática chegam na etapa de estoque.">
+    <PageHeader title="Produtos" text="Pomadas, óleos e bebidas vendidos na comanda. O saldo e as entradas ficam na tela Estoque.">
       <SegmentedControl size="xs" value={show} onChange={setShow} data={[{ value: 'active', label: 'Ativos' }, { value: 'all', label: 'Todos' }]} />
       {canEdit && <Button id="prd-new" leftSection={<Plus size={18} />} onClick={() => open(null)}>Novo produto</Button>}
     </PageHeader>

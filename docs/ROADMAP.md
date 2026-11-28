@@ -61,6 +61,13 @@
 - [ ] Taxa da maquininha por forma de pagamento
 
 ## P4 Comissões, estoque e relatórios
-- [ ] Regras de comissão, vales, fechamento de período com PDF
-- [ ] Estoque por movimentos, painel do dia e relatórios
-- [ ] Edição comercial com licença ArtiSys
+- [x] Comissão gerada no fechamento da comanda e pendente por barbeiro até o fechamento do período (RN-19)
+- [x] Vales (adiantamentos) descontados no fechamento; vale lançado errado pode ser apagado antes de fechar
+- [x] Fechamento do período numerado e imutável, com extrato detalhado (regra usada em cada item) e PDF
+- [x] Estorno de comanda já paga vira ajuste negativo no período seguinte
+- [x] Estoque por movimentos (RN-24): entrada com custo médio ponderado (RN-26), ajuste pela contagem, perda; venda baixa e estorno devolve
+- [x] Venda sem saldo avisa; bloqueio configurável (RN-25)
+- [x] Painel do dia no Início (recepção sem valores de comissão) e relatórios por período com exportação CSV para o Excel
+- [x] Script de captura da etapa (`scripts/capture-p4.mjs`)
+- [ ] Taxa da maquininha descontada da base da comissão (RN-17, configurável)
+- [ ] Gráficos com Mantine Charts se as barras simples não bastarem

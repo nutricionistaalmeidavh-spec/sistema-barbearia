@@ -95,7 +95,7 @@ export function getPayout(db, id) {
   const p = db.prepare(`SELECT p.*, b.name AS barber_name, o.display_name AS closed_by_name FROM commission_payout p JOIN barber b ON b.id=p.barber_id
     LEFT JOIN operator_account o ON o.id=p.closed_by WHERE p.id=?`).get(id) ?? missing('Fechamento');
   const items = db.prepare(`SELECT c.number AS comandaNumber, c.client_name AS clientName, c.closed_at AS closedAt, i.kind, i.name, i.qty, i.net_cents AS netCents,
-    i.commission_cents AS commissionCents, i.commission_source AS source FROM comanda_item i JOIN comanda c ON c.id=i.comanda_id WHERE i.payout_id=? ORDER BY c.closed_at, i.position`).all(id);
+    i.commission_cents AS commissionCents, i.commission_source AS source, i.commission_bp AS bp, i.commission_kind AS commissionKind FROM comanda_item i JOIN comanda c ON c.id=i.comanda_id WHERE i.payout_id=? ORDER BY c.closed_at, i.position`).all(id);
   const tips = db.prepare('SELECT number AS comandaNumber, client_name AS clientName, closed_at AS closedAt, tip_cents AS tipCents FROM comanda WHERE tip_payout_id=? ORDER BY closed_at').all(id);
   const ledger = db.prepare(`SELECT l.kind, l.amount_cents AS amountCents, l.reason, l.created_at AS createdAt, c.number AS comandaNumber FROM barber_ledger l
     LEFT JOIN comanda c ON c.id=l.comanda_id WHERE l.payout_id=? ORDER BY l.created_at`).all(id);

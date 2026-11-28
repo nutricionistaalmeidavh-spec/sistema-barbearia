@@ -1,7 +1,7 @@
 {
   "name": "nexus-barber",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Nexus Barber: gestão local-first para barbearias (não fiscal)",
   "license": "MIT",
@@ -29,6 +29,7 @@
     "asar": true,
     "files": [
       "apps/desktop/main.cjs",
+      "apps/desktop/preload.cjs",
       "apps/server/src/**/*",
       "apps/server/migrations/**/*",
       "apps/ui/dist/**/*",

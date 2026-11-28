@@ -7,3 +7,10 @@ body { background: #f5f7fb; color: #0d1526; }
 .nav-active { background: #e8f1ff !important; color: #0050c9 !important; font-weight: 600; }
 .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff; }
+  .mantine-AppShell-header, .mantine-AppShell-navbar, .no-print, .mantine-Notifications-root { display: none !important; }
+  .mantine-AppShell-main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .print-sheet { border: none !important; padding: 0 !important; box-shadow: none !important; }
+}
