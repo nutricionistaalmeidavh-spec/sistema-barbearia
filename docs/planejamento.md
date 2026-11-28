@@ -1,0 +1,384 @@
+# Sistema para Barbearia: Documento de Planejamento
+
+> Versão 0.1 · 28/11/2026 · Status: rascunho para discussão
+
+## 1. Visão geral
+
+Um sistema **desktop, local e offline-first** para gestão de barbearias de pequeno e médio porte (1 a ~10 barbeiros). Ele roda no computador da recepção, guarda os dados em um arquivo local e funciona sem internet. A internet, quando existir, serve só para extras (backup em nuvem, lembretes por WhatsApp, atualizações).
+
+**Objetivos principais**
+
+1. Agendar rápido: marcar um horário em menos de 15 segundos.
+2. Fechar a conta do cliente (comanda) sem erro, com serviços, produtos e forma de pagamento.
+3. Calcular a comissão de cada barbeiro automaticamente e sem discussão.
+4. Saber, no fim do dia e do mês, quanto entrou, quanto saiu e quanto sobrou.
+5. Nunca perder dados (backup automático).
+
+**Fora do escopo do MVP**: emissão fiscal (NFC-e / NFS-e), agendamento online pelo cliente, aplicativo mobile, múltiplas unidades sincronizadas.
+
+**Personas**
+
+| Persona | O que faz no sistema | Prioridade |
+|---|---|---|
+| Dono / gerente | Configura tudo, vê financeiro, fecha comissões, relatórios | Alta |
+| Recepcionista | Agenda, abre e fecha comandas, recebe pagamentos, abre e fecha caixa | Alta |
+| Barbeiro | Vê a própria agenda e as próprias comissões | Média |
+
+---
+
+## 2. Funcionalidades: MVP vs. futuro
+
+Legenda: **MVP** = primeira versão utilizável · **V2** = logo depois · **Futuro** = quando houver demanda.
+
+### 2.1 Agenda
+| Funcionalidade | Fase |
+|---|---|
+| Visão do dia em colunas por barbeiro, com blocos de 15 min (configurável) | MVP |
+| Visão da semana por barbeiro | MVP |
+| Criar agendamento: cliente + barbeiro + 1 ou mais serviços (duração somada automaticamente) | MVP |
+| Arrastar para remarcar e esticar para mudar a duração | MVP |
+| Status: agendado → confirmado → em atendimento → concluído / faltou / cancelado | MVP |
+| Encaixe e atendimento sem hora marcada (walk-in), com fila de espera do dia | MVP |
+| Bloqueios: almoço, folga, férias, compromisso | MVP |
+| Horário de funcionamento da barbearia e de cada barbeiro | MVP |
+| Agendamento recorrente (ex.: a cada 15 dias) | V2 |
+| Lembrete por WhatsApp (link `wa.me` pronto no MVP; envio automático depois) | MVP (link) / Futuro (automático) |
+| Agendamento online pelo cliente | Futuro |
+
+### 2.2 Clientes
+| Funcionalidade | Fase |
+|---|---|
+| Cadastro mínimo: nome + celular (o resto é opcional) | MVP |
+| Busca instantânea por nome ou telefone | MVP |
+| Histórico: atendimentos, barbeiro preferido, gasto total, última visita | MVP |
+| Observações (ex.: "máquina 2 na lateral", alergias) | MVP |
+| Aniversariantes do mês | V2 |
+| Clientes sumidos (sem visita há X dias) para reativação | V2 |
+| Programa de fidelidade (ex.: 10º corte grátis, ou pontos) | Futuro |
+| Pacotes e assinaturas (clube mensal) | Futuro |
+
+### 2.3 Barbeiros (profissionais)
+| Funcionalidade | Fase |
+|---|---|
+| Cadastro, foto, cor na agenda, ativo/inativo | MVP |
+| Jornada semanal e folgas | MVP |
+| Quais serviços cada um faz, com preço e duração próprios (opcional) | MVP |
+| Regra de comissão padrão e por serviço | MVP |
+| Login próprio com acesso restrito (só a própria agenda e comissão) | V2 |
+
+### 2.4 Serviços e produtos
+| Funcionalidade | Fase |
+|---|---|
+| Serviços: nome, categoria, preço, duração, comissão padrão | MVP |
+| Combos (ex.: corte + barba com preço fechado) | MVP |
+| Produtos para venda: nome, código de barras, custo, preço, comissão de venda | MVP |
+| Produtos de uso interno (consumo nos serviços) | V2 |
+
+### 2.5 Comanda e PDV
+| Funcionalidade | Fase |
+|---|---|
+| Comanda aberta a partir do agendamento ou avulsa | MVP |
+| Adicionar serviços, produtos, descontos (R$ ou %) e gorjeta | MVP |
+| Pagamento dividido em várias formas (dinheiro, PIX, débito, crédito) | MVP |
+| Troco automático no dinheiro | MVP |
+| Cliente "fiado" (conta a receber) | V2 |
+| Impressão de recibo não fiscal (impressora térmica 58/80 mm) | V2 |
+| Integração com maquininha (TEF) | Futuro |
+
+### 2.6 Comissões
+| Funcionalidade | Fase |
+|---|---|
+| Cálculo automático por item da comanda | MVP |
+| Regras: % sobre o valor, valor fixo por serviço, % diferente para produto | MVP |
+| Opção de descontar taxa da maquininha antes da comissão | MVP |
+| Vales e adiantamentos do barbeiro | MVP |
+| Fechamento de comissão por período (semanal, quinzenal ou mensal) com extrato | MVP |
+| Metas e bonificação por meta | Futuro |
+
+### 2.7 Caixa e financeiro
+| Funcionalidade | Fase |
+|---|---|
+| Abertura de caixa com fundo de troco | MVP |
+| Sangria (retirada) e suprimento (reforço) | MVP |
+| Fechamento com conferência: esperado vs. contado, por forma de pagamento | MVP |
+| Despesas (aluguel, luz, produtos, etc.) com categoria | MVP |
+| Contas a pagar e a receber com vencimento | V2 |
+| Taxas por forma de pagamento e prazo de recebimento do cartão | V2 |
+| DRE simplificado (receita − custos − despesas = lucro) | V2 |
+
+### 2.8 Estoque
+| Funcionalidade | Fase |
+|---|---|
+| Saldo por produto, baixa automática na venda | MVP |
+| Entrada de mercadoria (compra) com custo | MVP |
+| Ajuste manual com motivo (perda, quebra, inventário) | MVP |
+| Alerta de estoque mínimo | MVP |
+| Baixa por consumo em serviços (ex.: 5 ml de pomada por corte) | Futuro |
+| Fornecedores e pedido de compra | Futuro |
+
+### 2.9 Relatórios e painel
+| Funcionalidade | Fase |
+|---|---|
+| Painel do dia: faturamento, atendimentos, ticket médio, próximos horários | MVP |
+| Faturamento por período, barbeiro, serviço e forma de pagamento | MVP |
+| Comissões por barbeiro | MVP |
+| Ranking de serviços e produtos | V2 |
+| Taxa de ocupação da agenda e taxa de faltas | V2 |
+| Exportar para Excel/CSV e PDF | V2 |
+
+### 2.10 Sistema, segurança e backup
+| Funcionalidade | Fase |
+|---|---|
+| Usuários com perfis: Administrador, Recepção, Barbeiro | MVP |
+| Login por PIN de 4 a 6 dígitos (troca rápida de usuário) | MVP |
+| Backup automático diário com rotação (ex.: últimos 30) | MVP |
+| Backup manual para pen drive ou pasta escolhida | MVP |
+| Restaurar backup | MVP |
+| Registro de auditoria (quem cancelou, quem deu desconto, quem estornou) | MVP |
+| Backup automático em pasta sincronizada (Google Drive / OneDrive / Dropbox) | V2 |
+| Atualização automática do aplicativo | V2 |
+| Uso em rede local (2 ou mais computadores) | Futuro |
+
+---
+
+## 3. Regras de negócio
+
+### 3.1 Agenda
+- **RN-01** Um barbeiro não pode ter dois agendamentos sobrepostos. O sistema bloqueia, mas o Administrador pode forçar um "encaixe" de forma explícita (fica registrado).
+- **RN-02** A duração do agendamento é a soma das durações dos serviços escolhidos, usando a duração específica do barbeiro quando existir.
+- **RN-03** Só é possível agendar dentro do horário de funcionamento e da jornada do barbeiro, fora de bloqueios. Fora disso, apenas com confirmação ("agendar mesmo assim?").
+- **RN-04** Intervalo opcional entre atendimentos (buffer de limpeza, ex.: 5 min), configurável.
+- **RN-05** Cancelar exige motivo. Marcar "faltou" só é possível depois do horário de início.
+- **RN-06** Agendamentos concluídos não podem ser apagados, só a comanda pode ser estornada (ver RN-13).
+- **RN-07** Clientes com N faltas (configurável, ex.: 3) recebem um aviso visual ao agendar.
+
+### 3.2 Comanda
+- **RN-08** Toda venda passa por uma comanda. Uma comanda tem um cliente (ou "consumidor não identificado"), itens, descontos, pagamentos e um status: aberta → fechada → (estornada).
+- **RN-09** Cada item de serviço é atribuído a um barbeiro (é isso que gera a comissão). Itens de produto podem ter um vendedor (opcional).
+- **RN-10** Uma comanda só fecha quando o total dos pagamentos é igual ao total da comanda. No dinheiro, o valor recebido pode ser maior e o sistema calcula o troco.
+- **RN-11** Desconto acima de X% (configurável) exige PIN de Administrador.
+- **RN-12** Uma comanda só pode ser fechada com um caixa aberto.
+- **RN-13** Comanda fechada não se edita: ela é estornada (com motivo e usuário) e, se preciso, refeita. O estorno devolve o estoque e anula as comissões.
+- **RN-14** O preço é "congelado" no item no momento da venda. Mudar o preço de um serviço depois não altera vendas passadas.
+
+### 3.3 Comissões
+- **RN-15** Prioridade da regra: *barbeiro + serviço específico* > *serviço* > *padrão do barbeiro* > *padrão da barbearia*.
+- **RN-16** Base de cálculo: valor do item **depois do desconto**. Se o desconto foi na comanda inteira, ele é rateado entre os itens proporcionalmente ao valor.
+- **RN-17** Opção configurável: descontar a taxa da maquininha da base de cálculo (ex.: crédito 3,5%). Padrão: desligado.
+- **RN-18** Gorjeta vai 100% para o barbeiro indicado e não entra no faturamento da barbearia.
+- **RN-19** A comissão é gerada quando a comanda fecha e fica "pendente" até o fechamento do período. Ao fechar o período: comissões − vales/adiantamentos = valor a pagar. Período fechado é imutável; correções entram no próximo período como ajuste.
+
+### 3.4 Caixa
+- **RN-20** Só pode haver um caixa aberto por vez (por computador, no MVP).
+- **RN-21** Fechamento: o sistema calcula o esperado por forma de pagamento; o operador informa o contado em dinheiro; a diferença (sobra/falta) fica registrada com observação obrigatória se for diferente de zero.
+- **RN-22** Sangria e suprimento exigem valor e motivo e entram no cálculo do esperado.
+- **RN-23** Caixa fechado não reabre. Lançamentos esquecidos entram como ajuste no caixa seguinte.
+
+### 3.5 Estoque
+- **RN-24** Toda alteração de saldo é um movimento (entrada, venda, ajuste, estorno, consumo). O saldo é a soma dos movimentos; nunca é editado direto.
+- **RN-25** Por padrão o sistema permite vender com saldo zero ou negativo, mas avisa. Configurável para bloquear.
+- **RN-26** O custo do produto é o custo médio ponderado, atualizado a cada entrada.
+
+### 3.6 Dados, dinheiro e privacidade
+- **RN-27** Valores monetários são guardados em **centavos (inteiro)**, nunca em ponto flutuante. Arredondamento: meio para cima, na última etapa.
+- **RN-28** Nada é apagado fisicamente quando tem histórico: cadastros são **inativados**.
+- **RN-29** LGPD: guardar só o necessário (nome e celular), ter a opção de exportar e anonimizar os dados de um cliente que pedir, e o backup deve poder ser protegido por senha.
+- **RN-30** Datas e horas são guardadas em formato ISO 8601 com o fuso local da barbearia.
+
+### 3.7 Permissões (MVP)
+| Ação | Admin | Recepção | Barbeiro |
+|---|:-:|:-:|:-:|
+| Agenda (todos os barbeiros) | ✔ | ✔ | só ver a própria |
+| Abrir e fechar comanda | ✔ | ✔ | ✖ (V2: opcional) |
+| Desconto acima do limite | ✔ | PIN admin | ✖ |
+| Estornar comanda | ✔ | PIN admin | ✖ |
+| Abrir e fechar caixa, sangria | ✔ | ✔ | ✖ |
+| Financeiro, despesas, relatórios | ✔ | ✖ | ✖ |
+| Comissões | todas | ✖ | só as próprias |
+| Configurações, usuários, backup | ✔ | ✖ | ✖ |
+
+---
+
+## 4. UX: fluxos e telas
+
+### 4.1 Princípios
+1. **Agenda é a tela inicial.** É onde a recepção passa 80% do tempo.
+2. **Teclado primeiro.** Atalhos para tudo: `N` novo agendamento, `F2` busca de cliente, `F4` nova comanda, `Ctrl+K` paleta de comandos.
+3. **Poucos campos obrigatórios.** Cliente novo = nome + celular, cadastrado de dentro do próprio agendamento.
+4. **Nada de pop-up em cima de pop-up.** Formulários em painel lateral (drawer); a agenda continua visível.
+5. **Feedback imediato e "desfazer".** Ex.: "Agendamento movido para 15:30 · Desfazer".
+6. **Funciona em telas pequenas** (1366×768, comum em PCs de recepção) e com tema escuro.
+7. **Texto em português simples**: "Fechar conta" em vez de "Finalizar comanda", "Retirada" em vez de "Sangria" (com o termo técnico como dica).
+
+### 4.2 Fluxos principais
+
+**Fluxo A: agendar por telefone ou WhatsApp (meta: < 15 s)**
+1. Na agenda, clicar no horário livre na coluna do barbeiro (ou `N`).
+2. Digitar o nome ou telefone → o sistema sugere clientes; se não existir, "Cadastrar 'João' com este celular".
+3. Escolher serviços (os mais usados aparecem primeiro) → duração calculada.
+4. Salvar → bloco aparece na agenda + botão "Enviar confirmação no WhatsApp".
+
+**Fluxo B: cliente chega e é atendido**
+1. Recepção clica no agendamento → "Cliente chegou" (status *em atendimento*).
+2. Ao final, "Fechar conta" → abre a comanda já com os serviços do agendamento.
+3. Adiciona produto (busca ou leitor de código de barras), desconto ou gorjeta, se houver.
+4. Escolhe a forma de pagamento (pode dividir) → "Concluir". Agendamento vira *concluído*, estoque baixa, comissão é gerada.
+
+**Fluxo C: walk-in (sem hora marcada)**
+1. Botão "Atender agora" → escolhe cliente e serviço → o sistema mostra o barbeiro livre mais cedo (ou entra na fila de espera).
+
+**Fluxo D: dia de caixa**
+1. Primeiro login do dia → "Abrir caixa" com fundo de troco.
+2. Durante o dia: retiradas e reforços pelo menu do caixa.
+3. Fim do dia → "Fechar caixa": resumo por forma de pagamento, digita o dinheiro contado, confere a diferença, imprime/salva o resumo. Backup automático é disparado.
+
+**Fluxo E: fechamento de comissão**
+1. Admin → Comissões → escolhe período e barbeiro → vê extrato (cada atendimento, base, %, valor) − vales.
+2. "Fechar período" → gera o comprovante (PDF) e lança a despesa "Comissões" no financeiro.
+
+### 4.3 Mapa de telas (MVP)
+```
+├── Login (PIN)
+├── Agenda (início)          dia por barbeiro · semana · fila de espera
+├── Comandas                 abertas · histórico · comanda (detalhe/pagamento)
+├── Clientes                 lista/busca · ficha (dados, histórico, observações)
+├── Caixa                    caixa atual · retiradas/reforços · fechamentos anteriores
+├── Financeiro               despesas · resumo do período
+├── Estoque                  produtos e saldo · entradas · ajustes
+├── Comissões                extrato · vales · fechamentos
+├── Relatórios               painel · faturamento · por barbeiro · por serviço
+└── Configurações            barbearia · horários · barbeiros · serviços · formas de pagamento
+                             · usuários e permissões · backup · aparência
+```
+
+### 4.4 Esboço da tela de agenda
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│ ☰  Agenda   ◀ Hoje, sáb 28/11 ▶   [Dia|Semana]     🔍 Buscar (F2)  + Novo │
+├────────┬──────────────┬──────────────┬──────────────┬────────────────────┤
+│        │ Carlos 🟦     │ Rafa 🟩       │ Léo 🟧        │ Fila de espera (2) │
+├────────┼──────────────┼──────────────┼──────────────┤ • Pedro – corte    │
+│ 09:00  │ João S.      │              │ ░ folga ░    │ • Marcos – barba   │
+│ 09:15  │ Corte+Barba  │ Lucas M.     │ ░░░░░░░░░    │                    │
+│ 09:30  │ ✔ confirmado │ Corte        │ ░░░░░░░░░    ├────────────────────┤
+│ 09:45  │              │ ● atendendo  │              │ Hoje               │
+│ 10:00  │   (livre)    │              │ André P.     │ R$ 1.240 · 18 at.  │
+│  ...   │              │              │              │ Caixa: aberto      │
+└────────┴──────────────┴──────────────┴──────────────┴────────────────────┘
+```
+
+---
+
+## 5. Stack recomendada (open source)
+
+### 5.1 Recomendação
+
+> **Tauri 2 + React + TypeScript + SQLite**
+
+| Camada | Escolha | Licença | Por quê |
+|---|---|---|---|
+| Shell desktop | **Tauri 2** | MIT/Apache-2.0 | Instalador de ~5 a 15 MB e uso de memória baixo (usa o WebView do sistema). Ótimo para os PCs modestos de recepção. Roda em Windows, macOS e Linux. |
+| UI | **React 19 + TypeScript + Vite** | MIT | Maior ecossistema e mais fácil achar ajuda. |
+| Componentes | **shadcn/ui** (Radix) + **Tailwind CSS** | MIT | Componentes acessíveis, bonitos e que ficam no seu código (sem dependência travada). |
+| Navegação / estado do servidor | **TanStack Router** + **TanStack Query** | MIT | Rotas tipadas e cache de consultas ao banco. |
+| Formulários e validação | **React Hook Form** + **Zod** | MIT | Validação única, reaproveitada nas regras de negócio. |
+| Banco de dados | **SQLite** (modo WAL) | domínio público | Um arquivo só, zero instalação, extremamente confiável, fácil de fazer backup. |
+| Acesso ao banco | **tauri-plugin-sql** + **Drizzle ORM** (driver `sqlite-proxy`) com migrações | MIT/Apache | Tipagem do esquema em TypeScript e migrações versionadas. |
+| Datas | **date-fns** (+ `@date-fns/tz`) | MIT | Leve e com locale pt-BR. |
+| Agenda | **Componente próprio** (grade por barbeiro) com **dnd-kit** para arrastar | MIT | A visão "colunas por profissional" é paga no FullCalendar (Premium) e na maioria das libs. A grade é simples de fazer e fica do jeito da barbearia. |
+| Gráficos | **Recharts** | MIT | Simples para o painel e relatórios. |
+| PDF / impressão | **pdfmake** (recibos, extratos) | MIT | Gera PDF no próprio app, sem internet. |
+| Impressora térmica (V2) | comandos **ESC/POS** via Rust (crate `escpos`) | MIT | Recibo não fiscal em 58/80 mm. |
+| Atualização (V2) | **tauri-plugin-updater** + GitHub Releases | MIT/Apache | Atualização assinada e automática. |
+| Testes | **Vitest** (regras de negócio) + **Playwright** (fluxos) | MIT/Apache | Testar principalmente comissão, caixa e estoque. |
+| Qualidade | **Biome** (lint + format) | MIT | Uma ferramenta só, rápida. |
+| CI / build | **GitHub Actions** + `tauri-action` | MIT | Gera instaladores (.msi/.exe, .dmg, .AppImage) a cada versão. |
+
+### 5.2 Alternativas consideradas
+| Opção | Prós | Contras | Quando escolher |
+|---|---|---|---|
+| **Electron** + React + better-sqlite3 | 100% JavaScript/TypeScript, ecossistema enorme, Chromium igual em todo lugar | Instalador de ~100 MB+, mais RAM | Se você não quiser encostar em Rust de jeito nenhum e o PC da barbearia for bom |
+| **Flutter Desktop** + Drift (SQLite) | UI nativa e rápida, um código para desktop e mobile | Dart, ecossistema desktop menor | Se o plano for app mobile cedo |
+| **.NET (Avalonia/WPF)** + EF Core | Muito maduro para "sistema de balcão" no Windows | Menos moderno para UI web-like; WPF só Windows | Se você já domina C# |
+| **Wails** (Go) + React | Leve como Tauri | Comunidade menor | Se você já domina Go |
+
+**Por que Tauri e não Electron:** para uma barbearia, o computador da recepção costuma ser simples e às vezes antigo. Tauri entrega um app leve e rápido, com instalador pequeno, e o Rust só entra em pontos pontuais (backup, impressora); quase todo o código fica em TypeScript. Se em algum momento o Rust virar barreira, a UI em React migra para Electron sem reescrever as telas.
+
+### 5.3 Arquitetura
+```
+┌──────────────────── App Tauri ────────────────────┐
+│  UI (React)                                        │
+│   telas → hooks (TanStack Query)                   │
+│        ↓                                           │
+│  Domínio (TypeScript puro, testado com Vitest)     │
+│   agenda · comanda · comissão · caixa · estoque    │
+│        ↓                                           │
+│  Repositórios (Drizzle) ── tauri-plugin-sql ──┐    │
+│                                               ↓    │
+│  Núcleo Rust: backup, restauração,      SQLite     │
+│  impressão, atualização, arquivos   (barbearia.db) │
+└────────────────────────────────────────────────────┘
+```
+- **Regras de negócio em TypeScript puro**, sem depender de React nem do banco, para testar fácil.
+- **Operações críticas em transação** (fechar comanda = itens + pagamentos + comissões + estoque, tudo ou nada).
+- Banco em `%APPDATA%/sistema-barbearia/` (Windows) ou equivalente; backups em subpasta `backups/`.
+
+### 5.4 Modelo de dados inicial (resumo)
+```
+barbearia_config(id, nome, cnpj?, telefone, endereco, fuso, intervalo_agenda_min, ...)
+usuario(id, nome, perfil[admin|recepcao|barbeiro], pin_hash, barbeiro_id?, ativo)
+barbeiro(id, nome, cor, foto?, comissao_padrao_pct, ativo)
+jornada(id, barbeiro_id, dia_semana, inicio, fim)
+bloqueio(id, barbeiro_id?, inicio, fim, motivo)           -- barbeiro_id nulo = barbearia toda
+cliente(id, nome, celular, email?, nascimento?, observacoes, ativo, criado_em)
+servico(id, nome, categoria, preco_centavos, duracao_min, comissao_pct?, ativo)
+barbeiro_servico(barbeiro_id, servico_id, preco_centavos?, duracao_min?, comissao_pct?, comissao_fixa_centavos?)
+produto(id, nome, codigo_barras?, custo_medio_centavos, preco_centavos, comissao_pct?, estoque_minimo, ativo)
+agendamento(id, cliente_id, barbeiro_id, inicio, fim, status, motivo_cancelamento?, comanda_id?)
+agendamento_servico(agendamento_id, servico_id)
+comanda(id, cliente_id?, status[aberta|fechada|estornada], aberta_em, fechada_em, caixa_id, desconto_centavos, total_centavos)
+comanda_item(id, comanda_id, tipo[servico|produto], ref_id, barbeiro_id?, qtd, preco_unit_centavos, desconto_centavos)
+pagamento(id, comanda_id, forma_pagamento_id, valor_centavos, troco_centavos, taxa_pct)
+gorjeta(id, comanda_id, barbeiro_id, valor_centavos)
+forma_pagamento(id, nome, taxa_pct, prazo_dias, ativo)
+comissao(id, comanda_item_id, barbeiro_id, base_centavos, pct, valor_centavos, status[pendente|fechada|anulada], fechamento_id?)
+vale(id, barbeiro_id, valor_centavos, data, descricao, fechamento_id?)
+fechamento_comissao(id, barbeiro_id, periodo_inicio, periodo_fim, total_comissao, total_vales, total_pagar, fechado_em)
+caixa(id, aberto_em, aberto_por, fundo_centavos, fechado_em?, fechado_por?, contado_centavos?, diferenca_centavos?, obs?)
+caixa_movimento(id, caixa_id, tipo[sangria|suprimento|ajuste], valor_centavos, motivo, usuario_id)
+despesa(id, categoria, descricao, valor_centavos, vencimento, pago_em?, caixa_id?)
+estoque_movimento(id, produto_id, tipo[entrada|venda|ajuste|estorno|consumo], qtd, custo_unit_centavos?, ref?, motivo?, usuario_id, criado_em)
+auditoria(id, usuario_id, acao, entidade, entidade_id, dados_json, criado_em)
+```
+
+### 5.5 Backup
+- Ao **fechar o caixa** e **uma vez por dia** ao abrir o app: `VACUUM INTO 'backups/barbearia-AAAA-MM-DD-HHmm.db'` (cópia consistente mesmo com o app aberto), compactado em `.zip`.
+- Mantém os últimos 30 diários + 12 mensais.
+- Pasta de destino extra configurável (pen drive, pasta do Google Drive/OneDrive). Aviso na tela inicial se o último backup tem mais de 2 dias.
+- Restaurar: escolher o arquivo → o app valida, faz uma cópia de segurança do banco atual e troca.
+- Senha opcional no backup (V2).
+
+---
+
+## 6. Roadmap sugerido
+
+| Etapa | Entregas | Estimativa (1 dev, meio período) |
+|---|---|---|
+| 0. Fundação | Projeto Tauri + React, banco e migrações, layout, login por PIN, configurações básicas, CI gerando instalador | 1 a 2 semanas |
+| 1. Cadastros | Barbeiros, jornadas, serviços, produtos, clientes, formas de pagamento | 1 a 2 semanas |
+| 2. Agenda | Grade por barbeiro, criar/mover/cancelar, bloqueios, status, fila de espera | 2 a 3 semanas |
+| 3. Comanda + caixa | Comanda, pagamentos divididos, abertura/fechamento de caixa, sangria/suprimento | 2 semanas |
+| 4. Comissões + estoque | Cálculo, vales, fechamento de período; movimentos de estoque | 2 semanas |
+| 5. Relatórios + backup | Painel do dia, relatórios principais, backup automático e restauração | 1 a 2 semanas |
+| 6. Piloto | Uso real em uma barbearia por 2 a 4 semanas, correções | 2 a 4 semanas |
+
+**MVP utilizável: ~3 meses.** Depois: V2 (impressora térmica, contas a pagar/receber, fiado, aniversariantes, exportação, atualização automática).
+
+---
+
+## 7. Decisões em aberto
+1. **Uma ou várias barbearias?** O sistema vai ser usado só por você/uma barbearia, ou vendido para várias? Isso muda licenciamento, instalador e suporte.
+2. **Mais de um computador** na mesma barbearia já no início? (Se sim, a arquitetura de rede local precisa entrar mais cedo.)
+3. **Sistema operacional** dos PCs alvo (provavelmente Windows 10/11).
+4. **Emissão fiscal**: alguma barbearia alvo precisa de NFS-e/NFC-e logo? (Normalmente fica com o contador ou um emissor externo.)
+5. **Nome e identidade visual** do produto.
