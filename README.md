@@ -1,4 +1,4 @@
-# Sistema para Barbearia
+# Nexus Barber (Sistema para Barbearia)
 
 Sistema **desktop, local e offline-first** para gestão de barbearias: agenda por barbeiro, clientes, comandas, caixa, comissões, estoque, relatórios e backup automático. Funciona sem internet, com os dados guardados em um banco SQLite no próprio computador.
 
@@ -17,19 +17,20 @@ Sistema **desktop, local e offline-first** para gestão de barbearias: agenda po
 
 ## Stack
 
-[Tauri 2](https://tauri.app) · React + TypeScript + Vite · Tailwind CSS + shadcn/ui · TanStack Router/Query · React Hook Form + Zod · SQLite + Drizzle ORM · Vitest + Playwright · GitHub Actions
+Mesma base do [PDV Nexus 2.0](https://github.com/nutricionistaalmeidavh-spec/PDV-Nexus-2.0): Electron · Node.js 22 (`node:sqlite`) · SQLite · React 19 + Vite · Mantine · Recharts · `node --test` · GitHub Actions
 
-Os motivos da escolha e as alternativas estão na [seção 5 do planejamento](docs/planejamento.md#5-stack-recomendada-open-source).
+Os motivos da escolha, as alternativas e os módulos reaproveitados do Nexus estão na [seção 5 do planejamento](docs/planejamento.md#5-stack-recomendada-open-source).
 
 ## Documentação
 
 - [Planejamento](docs/planejamento.md): funcionalidades (MVP vs. futuro), regras de negócio, UX, stack, modelo de dados e roadmap
+- [Reuso e open source](docs/reuse-sources.md): módulos artisys-*, código do Nexus e bibliotecas open source triadas por licença
 
 ## Desenvolvimento
 
 _Instruções de instalação e execução serão adicionadas quando o projeto for iniciado._
 
-Pré-requisitos previstos: Node.js 22+, pnpm, Rust (stable) e as [dependências do Tauri](https://tauri.app/start/prerequisites/) para o seu sistema operacional.
+Pré-requisitos previstos: Node.js >= 22.16.0 e npm.
 
 ## Licença
 
