@@ -1,6 +1,6 @@
 /** Erros de contrato HTTP. Origem: PDV-Nexus-2.0 apps/server/src/request-validation.mjs (MIT). */
 export class HttpError extends Error {
-  constructor(status, code, message) { super(message); this.status = status; this.code = code; }
+  constructor(status, code, message, details) { super(message); this.status = status; this.code = code; if (details !== undefined) this.details = details; }
 }
 export const bad = (message, code = 'INVALID_INPUT') => { throw new HttpError(400, code, message); };
 export const conflict = (message, code = 'CONFLICT') => { throw new HttpError(409, code, message); };
