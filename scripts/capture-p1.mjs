@@ -6,8 +6,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { randomBytes } from 'node:crypto';
 import { createApp } from '../apps/server/src/server.mjs';
 
+// Senhas descartáveis geradas a cada execução: nunca aparecem nas telas e não ficam no repositório.
+const ADMIN_PASS = randomBytes(12).toString('base64url'), RECEPTION_PASS = randomBytes(12).toString('base64url');
 const out = path.resolve(process.argv[2] ?? 'midia/p1');
 fs.mkdirSync(out, { recursive: true });
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -34,8 +37,8 @@ const call = (route, method, body) => page.evaluate(async ([route, method, body]
 
 await page.goto(origin + '/ui/');
 await page.getByText('Primeiro acesso').waitFor();
-await page.evaluate(() => fetch('/api/auth/setup', { method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ username: 'carlos', password: 'navalha-de-ouro-2026', displayName: 'Carlos Mendes', shopName: 'Barbearia Navalha de Ouro' }) }));
+await page.evaluate(pass => fetch('/api/auth/setup', { method: 'POST', headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ username: 'carlos', password: pass, displayName: 'Carlos Mendes', shopName: 'Barbearia Navalha de Ouro' }) }), ADMIN_PASS);
 await page.reload();
 await page.getByText('Olá, Carlos').waitFor();
 await shot('inicio-cadastros', 'Início: Cadastros marcado como pronto e novos primeiros passos (serviços, barbeiros, importar clientes).');
@@ -155,9 +158,9 @@ await shot('importacao-feita', 'Depois da importação: só as linhas válidas e
 await nav('Configurações');
 await page.locator('#cfg-commission').scrollIntoViewIfNeeded();
 await shot('config-comissao', 'Comissão padrão da barbearia, usada quando o serviço e o barbeiro não têm uma própria.');
-await call('/api/operators', 'POST', { username: 'ana', password: 'recepcao-segura-01', displayName: 'Ana Souza', role: 'reception' });
+await call('/api/operators', 'POST', { username: 'ana', password: RECEPTION_PASS, displayName: 'Ana Souza', role: 'reception' });
 await page.evaluate(() => fetch('/api/auth/logout', { method: 'POST' }));
-await page.evaluate(() => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'ana', password: 'recepcao-segura-01' }) }));
+await page.evaluate(pass => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'ana', password: pass }) }), RECEPTION_PASS);
 await page.goto(origin + '/ui/#services');
 await page.getByRole('heading', { name: 'Serviços e combos' }).waitFor();
 await shot('recepcao-servicos', 'Na recepção, serviços aparecem só para consulta (sem botão de novo serviço); clientes e bloqueios ela pode mexer.');
