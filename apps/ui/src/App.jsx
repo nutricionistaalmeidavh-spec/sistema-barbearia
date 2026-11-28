@@ -1,0 +1,63 @@
+import { useState, useEffect, useCallback } from 'react';
+import { AppShell, Burger, Group, NavLink, Text, Button, Loader, Center, Avatar, Menu } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut } from 'lucide-react';
+import { api } from './api.js';
+import { Brand } from './Brand.jsx';
+import { Setup, Login } from './screens/Auth.jsx';
+import { Home } from './screens/Home.jsx';
+import { Settings } from './screens/Settings.jsx';
+import { Users } from './screens/Users.jsx';
+import { Backup } from './screens/Backup.jsx';
+import { Audit } from './screens/Audit.jsx';
+
+// Só aparece no menu o que já funciona e o que o perfil pode usar.
+const NAV = [
+  { id: 'home', label: 'Início', icon: HomeIcon },
+  { id: 'settings', label: 'Configurações', icon: SettingsIcon, perm: 'settings:read' },
+  { id: 'users', label: 'Usuários', icon: UsersIcon, perm: 'operators:manage' },
+  { id: 'backup', label: 'Backup', icon: DatabaseBackup, perm: 'backup:manage' },
+  { id: 'audit', label: 'Auditoria', icon: ScrollText, perm: 'audit:read' },
+];
+const pageFromHash = () => (location.hash || '#home').slice(1);
+
+export default function App() {
+  const [status, setStatus] = useState(null), [settings, setSettings] = useState(null), [backup, setBackup] = useState(null);
+  const [page, setPage] = useState(pageFromHash()), [opened, { toggle, close }] = useDisclosure();
+  const refresh = useCallback(() => api('/api/auth/status').then(setStatus).catch(() => setStatus({ offline: true })), []);
+  useEffect(() => { refresh(); const h = () => setPage(pageFromHash()); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, [refresh]);
+  const can = p => status?.permissions?.includes(p);
+  const loadBackup = useCallback(() => can('backup:manage') ? api('/api/backups').then(setBackup) : Promise.resolve(), [status]);
+  useEffect(() => { if (status?.user) { api('/api/settings').then(setSettings); loadBackup(); } }, [status]);
+  const go = id => { location.hash = id; close(); };
+  const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); location.hash = 'home'; refresh(); };
+
+  if (!status) return <Center h="100vh"><Loader /></Center>;
+  if (status.offline) return <Center h="100vh"><Text>O sistema não respondeu. Feche e abra o Nexus Barber de novo.</Text></Center>;
+  if (status.needsSetup) return <Setup onDone={refresh} />;
+  if (!status.user) return <Login onDone={refresh} />;
+
+  const nav = NAV.filter(n => !n.perm || can(n.perm));
+  const current = nav.some(n => n.id === page) ? page : 'home';
+  const u = status.user;
+  return <AppShell header={{ height: 60 }} navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: !opened } }} padding="lg">
+    <AppShell.Header px="md"><Group h="100%" justify="space-between">
+      <Group gap="sm"><Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Abrir menu" /><Brand shop={settings?.displayName} /></Group>
+      <Menu position="bottom-end" withArrow>
+        <Menu.Target><Button variant="subtle" color="dark" leftSection={<Avatar size="sm" color="artisys" name={u.displayName} />}>{u.displayName}</Button></Menu.Target>
+        <Menu.Dropdown><Menu.Label>{status.roles[u.role]}</Menu.Label><Menu.Item leftSection={<LogOut size={16} />} onClick={logout}>Sair</Menu.Item></Menu.Dropdown>
+      </Menu>
+    </Group></AppShell.Header>
+    <AppShell.Navbar p="sm">
+      {nav.map(n => <NavLink key={n.id} label={n.label} leftSection={<n.icon size={18} />} active={current === n.id} className={current === n.id ? 'nav-active' : ''} onClick={() => go(n.id)} style={{ borderRadius: 8 }} />)}
+      <Text size="xs" c="dimmed" mt="auto" p="xs">Não fiscal · dados locais</Text>
+    </AppShell.Navbar>
+    <AppShell.Main style={{ maxWidth: 1240 }}>
+      {current === 'home' && <Home user={u} settings={settings} backup={backup} go={go} can={can} />}
+      {current === 'settings' && <Settings settings={settings} onSaved={setSettings} canEdit={can('settings:write')} />}
+      {current === 'users' && <Users me={u} roles={status.roles} />}
+      {current === 'backup' && <Backup backup={backup} reload={loadBackup} />}
+      {current === 'audit' && <Audit />}
+    </AppShell.Main>
+  </AppShell>;
+}

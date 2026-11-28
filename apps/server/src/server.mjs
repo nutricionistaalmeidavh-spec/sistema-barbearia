@@ -1,0 +1,161 @@
+/**
+ * Host local do Nexus Barber: único escritor do SQLite, só em 127.0.0.1 por padrão.
+ * Estrutura inspirada no PDV-Nexus-2.0 apps/server/src/server.mjs (MIT).
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openDatabase, defaultDataPath, schemaVersion } from './db.mjs';
+import { createAuth, can, permissionsFor, ROLES } from './auth.mjs';
+import { HttpError, forbidden, bad } from './http-errors.mjs';
+import { transact } from './commands.mjs';
+import { readSettings, updateSettings } from './settings.mjs';
+import { createBackup, listBackups, lastBackupAt, ensureDailyBackup, rotateBackups } from './backup.mjs';
+import { audit } from './audit.mjs';
+
+const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../../package.json', import.meta.url)), 'utf8'));
+const uiDir = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.ico': 'image/x-icon' };
+const SECURITY = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' };
+const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'";
+
+function send(res, status, body, extra = {}) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SECURITY, ...extra });
+  res.end(JSON.stringify(body));
+}
+
+async function readJson(req) {
+  if (req.method === 'GET' || req.method === 'HEAD') return undefined;
+  const type = req.headers['content-type'] ?? '';
+  let raw = '';
+  for await (const chunk of req) { raw += chunk; if (raw.length > 256_000) throw new HttpError(413, 'TOO_LARGE', 'Requisição grande demais'); }
+  if (!raw) return {};
+  if (!type.startsWith('application/json')) throw new HttpError(415, 'JSON_REQUIRED', 'Envie JSON');
+  try { return JSON.parse(raw); } catch { bad('JSON inválido'); }
+}
+
+function serveUi(res, route) {
+  let rel = route.replace(/^\/ui\/?/, '') || 'index.html';
+  const file = path.resolve(uiDir, rel);
+  if (!file.startsWith(uiDir)) return send(res, 404, { code: 'NOT_FOUND' });
+  const target = fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(uiDir, 'index.html');
+  if (!fs.existsSync(target)) {
+    res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8', ...SECURITY });
+    return res.end('Interface não compilada. Rode: npm run ui:build');
+  }
+  const immutable = /\/assets\//.test(target);
+  res.writeHead(200, { 'content-type': MIME[path.extname(target)] ?? 'application/octet-stream', 'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache', 'content-security-policy': CSP, ...SECURITY });
+  fs.createReadStream(target).pipe(res);
+}
+
+export function createApp({ dataPath = defaultDataPath(), now = () => new Date(), autoBackup = true } = {}) {
+  const db = openDatabase(dataPath);
+  const auth = createAuth(db);
+  let server, origin, timer;
+
+  const runDaily = () => { try { if (auth.configured()) ensureDailyBackup(db, now()); } catch (e) { console.error('Backup diário falhou:', e.message); } };
+
+  async function handle(req, res) {
+    const url = new URL(req.url, 'http://local');
+    const route = url.pathname;
+    if (route === '/' ) { res.writeHead(302, { location: '/ui/' }); return res.end(); }
+    if (route === '/ui' || route.startsWith('/ui/')) return serveUi(res, route);
+    if (!route.startsWith('/api/')) return send(res, 404, { code: 'NOT_FOUND', message: 'Rota inexistente' });
+
+    // Bloqueia chamadas de outros sites (CSRF): só aceita a própria origem.
+    if (req.method !== 'GET' && req.headers.origin && req.headers.origin !== origin) forbidden('Origem não permitida');
+    const body = await readJson(req);
+    const m = req.method;
+
+    if (m === 'GET' && route === '/api/health') return send(res, 200, { ok: true, version: pkg.version, schema: schemaVersion(db) });
+
+    if (m === 'GET' && route === '/api/auth/status') {
+      const user = auth.currentUser(req);
+      return send(res, 200, { needsSetup: !auth.configured(), user, permissions: user ? permissionsFor(user.role) : [], roles: ROLES });
+    }
+    if (m === 'POST' && route === '/api/auth/setup') {
+      const r = auth.setup(body);
+      runDaily();
+      return send(res, 201, { user: r.user, permissions: permissionsFor(r.user.role) }, { 'set-cookie': r.cookie });
+    }
+    if (m === 'POST' && route === '/api/auth/login') {
+      const r = auth.login(body);
+      return send(res, 200, { user: r.user, permissions: permissionsFor(r.user.role) }, { 'set-cookie': r.cookie });
+    }
+    if (m === 'POST' && route === '/api/auth/logout') return send(res, 200, { ok: true }, { 'set-cookie': auth.logout(req) });
+
+    const user = auth.currentUser(req);
+    if (!user) throw new HttpError(401, 'AUTH_REQUIRED', 'Entre com seu usuário');
+    const need = p => { if (!can(user.role, p)) forbidden(); };
+
+    if (m === 'GET' && route === '/api/settings') { need('settings:read'); return send(res, 200, readSettings(db)); }
+    if (m === 'PUT' && route === '/api/settings') {
+      need('settings:write');
+      const r = transact(db, route, body, () => updateSettings(db, user, body));
+      return send(res, r.status, r.body);
+    }
+
+    if (m === 'GET' && route === '/api/operators') { need('operators:manage'); return send(res, 200, auth.listOperators()); }
+    if (m === 'POST' && route === '/api/operators') {
+      need('operators:manage');
+      const r = transact(db, route, body, () => auth.createOperator(user, body), 201);
+      return send(res, r.status, r.body);
+    }
+    const op = route.match(/^\/api\/operators\/([0-9a-f-]{36})$/);
+    if (m === 'PATCH' && op) {
+      need('operators:manage');
+      const r = transact(db, route, body, () => auth.setEnabled(user, op[1], body?.enabled));
+      return send(res, r.status, r.body);
+    }
+
+    if (m === 'GET' && route === '/api/audit') {
+      need('audit:read');
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 200);
+      const before = url.searchParams.get('before') ?? '9999';
+      const rows = db.prepare(`SELECT a.id,a.action,a.aggregate_id AS aggregateId,a.payload_json AS payload,a.created_at AS createdAt,
+        COALESCE(o.display_name,a.actor_id) AS actor FROM audit_log a LEFT JOIN operator_account o ON o.id=a.actor_id
+        WHERE a.created_at < ? ORDER BY a.created_at DESC LIMIT ?`).all(before, limit)
+        .map(r => ({ ...r, payload: JSON.parse(r.payload) }));
+      return send(res, 200, { items: rows, next: rows.length === limit ? rows.at(-1).createdAt : null });
+    }
+
+    if (m === 'GET' && route === '/api/backups') { need('backup:manage'); return send(res, 200, { lastBackupAt: lastBackupAt(db), items: listBackups(db) }); }
+    if (m === 'POST' && route === '/api/backups') {
+      need('backup:manage');
+      // VACUUM INTO não roda dentro de transação; o nome com data e hora evita duplicar.
+      const made = createBackup(db, 'manual', now());
+      rotateBackups(db);
+      audit(db, 'backup', 'BACKUP_CREATED', { fileName: made.fileName }, user.id);
+      return send(res, 201, made);
+    }
+
+    return send(res, 404, { code: 'NOT_FOUND', message: 'Rota inexistente' });
+  }
+
+  return {
+    db,
+    listen({ port = 3535, host = '127.0.0.1' } = {}) {
+      server = http.createServer((req, res) => {
+        handle(req, res).catch(e => {
+          const status = e.status ?? 500;
+          if (status === 500) console.error(e);
+          if (!res.headersSent) send(res, status, { code: e.code ?? 'INTERNAL', message: status === 500 ? 'Erro interno. Nada foi gravado.' : e.message });
+        });
+      });
+      return new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, host, () => {
+          origin = `http://${host}:${server.address().port}`;
+          if (autoBackup) { runDaily(); timer = setInterval(runDaily, 60 * 60 * 1000); timer.unref(); }
+          resolve(origin);
+        });
+      });
+    },
+    async close() {
+      clearInterval(timer);
+      if (server?.listening) await new Promise(r => server.close(r));
+      db.close();
+    },
+  };
+}
