@@ -1,6 +1,6 @@
 'use strict';
 // Janela Electron endurecida. Origem: PDV-Nexus-2.0 apps/desktop/main.cjs (MIT), adaptado.
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 const path = require('node:path');
 let host, appUrl, quitting = false;
 
@@ -16,7 +16,11 @@ app.whenReady().then(async () => {
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true },
   });
   win.removeMenu();
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // Só o link do WhatsApp (wa.me) sai do sistema, e abre no navegador padrão.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\/wa\.me\/\d{10,15}(\?text=[^#]*)?$/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(appUrl + '/')) e.preventDefault(); });
   win.webContents.session.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
   win.once('ready-to-show', () => win.show());

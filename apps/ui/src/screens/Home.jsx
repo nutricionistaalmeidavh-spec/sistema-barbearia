@@ -4,7 +4,7 @@ import { fmtDateTime } from '../api.js';
 
 const ROADMAP = [
   { icon: ShieldCheck, name: 'Fundação', text: 'Primeiro acesso, perfis, auditoria, configurações e backup', done: true },
-  { icon: Users, name: 'Cadastros', text: 'Barbeiros, jornadas, serviços, produtos e clientes' },
+  { icon: Users, name: 'Cadastros', text: 'Barbeiros, jornadas, serviços, produtos e clientes', done: true },
   { icon: CalendarDays, name: 'Agenda', text: 'Um quadro por barbeiro, arrastar para remarcar, fila de espera' },
   { icon: ReceiptText, name: 'Comanda e caixa', text: 'Fechar conta, pagamento dividido, abertura e fechamento de caixa' },
   { icon: Percent, name: 'Comissões', text: 'Cálculo automático, vales e fechamento do período' },
@@ -19,7 +19,7 @@ export function Home({ user, settings, backup, go, can }) {
       {backup.lastBackupAt ? `O último backup foi em ${fmtDateTime(backup.lastBackupAt)}.` : 'Ainda não há nenhum backup.'} <Button size="xs" variant="subtle" onClick={() => go('backup')}>Fazer agora</Button>
     </Alert>}
     <Paper p="lg" withBorder>
-      <Group justify="space-between" mb="sm"><Title order={4}>O que já funciona e o que vem a seguir</Title><Badge variant="light">Versão 0.1</Badge></Group>
+      <Group justify="space-between" mb="sm"><Title order={4}>O que já funciona e o que vem a seguir</Title><Badge variant="light">Versão 0.2</Badge></Group>
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
         {ROADMAP.map(r => <Group key={r.name} align="flex-start" wrap="nowrap" gap="sm">
           <ThemeIcon variant={r.done ? 'filled' : 'light'} color={r.done ? 'artisys' : 'gray'} size={38} radius="md"><r.icon size={20} /></ThemeIcon>
@@ -31,6 +31,9 @@ export function Home({ user, settings, backup, go, can }) {
       <Title order={4} mb="xs">Primeiros passos</Title>
       <List spacing="xs" size="sm">
         <List.Item><Button variant="subtle" size="compact-sm" onClick={() => go('settings')}>Conferir as configurações</Button> (intervalo da agenda, desconto máximo)</List.Item>
+        <List.Item><Button variant="subtle" size="compact-sm" onClick={() => go('services')}>Cadastrar os serviços e combos</Button></List.Item>
+        <List.Item><Button variant="subtle" size="compact-sm" onClick={() => go('barbers')}>Cadastrar os barbeiros e as jornadas</Button></List.Item>
+        <List.Item><Button variant="subtle" size="compact-sm" onClick={() => go('clients')}>Importar a planilha de clientes</Button> (CSV do Excel)</List.Item>
         <List.Item><Button variant="subtle" size="compact-sm" onClick={() => go('users')}>Criar o usuário da recepção</Button></List.Item>
         <List.Item><Button variant="subtle" size="compact-sm" onClick={() => go('backup')}>Fazer o primeiro backup manual</Button></List.Item>
       </List>
