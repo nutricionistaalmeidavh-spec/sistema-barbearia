@@ -1,6 +1,6 @@
 # Sistema para Barbearia: Documento de Planejamento
 
-> Versão 0.2 · 28/11/2026 (stack revisada após análise do PDV Nexus 2.0) · Status: rascunho para discussão
+> Versão 0.3 · 28/11/2026 (decisões da seção 7 fechadas) · Status: rascunho para discussão
 
 ## 1. Visão geral
 
@@ -398,10 +398,18 @@ auditoria(id, usuario_id, acao, entidade, entidade_id, dados_json, criado_em)
 
 ---
 
-## 7. Decisões em aberto
-1. **Uma ou várias barbearias?** O sistema vai ser usado só por você/uma barbearia, ou vendido para várias? Isso muda licenciamento, instalador e suporte.
-2. **Mais de um computador** na mesma barbearia já no início? (Se sim, a arquitetura de rede local precisa entrar mais cedo.)
-3. **Sistema operacional** dos PCs alvo (provavelmente Windows 10/11).
-4. **Emissão fiscal**: alguma barbearia alvo precisa de NFS-e/NFC-e logo? (Normalmente fica com o contador ou um emissor externo.)
-5. **Nome e identidade visual** do produto. Será um produto da linha Nexus/ArtiSys (ex.: "Nexus Barber"), com a mesma licença e edições?
-6. **Código compartilhado com o Nexus**: copiar os módulos (recomendado para começar) ou criar já um pacote comum?
+## 7. Decisões (28/11/2026)
+
+| # | Pergunta | Decisão |
+|---|---|---|
+| 1 | Uma barbearia ou produto para várias? | **Produto** para várias barbearias, com edição livre (MIT) e edição comercial com licença ArtiSys, como o Nexus |
+| 2 | Quantos computadores? | **Um PC** por barbearia no MVP. Celular do barbeiro pela LAN fica para a V2 |
+| 3 | Barbeiros usam o sistema? | **Só a recepção** no MVP. Login do barbeiro (própria agenda e comissão) na V2 |
+| 4 | Como é a comissão? | **% por serviço**, com exceção por barbeiro (e valor fixo opcional). Taxa da maquininha **não** é descontada por padrão (RN-17 configurável) |
+| 5 | Gorjeta, fiado, assinatura | **Gorjeta no MVP**. Fiado na V2. Assinatura/clube no futuro |
+| 6 | Agendamento online / WhatsApp automático | **Não no MVP**. Só link `wa.me` com mensagem pronta |
+| 7 | Nota fiscal | **Fora do escopo**: recibo não fiscal + exportação CSV/JSON para emissão externa |
+| 8 | Nome | **Nexus Barber** (provisório), na linha ArtiSys |
+| 9 | Código compartilhado com o Nexus | **Copiar** os módulos para este repositório, registrando a origem em `docs/reuse-sources.md`. Extrair pacote comum depois, se fizer sentido |
+
+Plataforma alvo: Windows 10/11 (Linux AppImage como bônus do CI).

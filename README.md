@@ -1,4 +1,4 @@
-# Sistema para Barbearia
+# Nexus Barber (Sistema para Barbearia)
 
 Sistema **desktop, local e offline-first** para gestão de barbearias: agenda por barbeiro, clientes, comandas, caixa, comissões, estoque, relatórios e backup automático. Funciona sem internet, com os dados guardados em um banco SQLite no próprio computador.
 
