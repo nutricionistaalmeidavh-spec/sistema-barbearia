@@ -26,6 +26,8 @@ const POLICY = {
   'timeoff:write': ['admin', 'reception'],
   'clients:read': ['admin', 'reception'],
   'clients:write': ['admin', 'reception'],
+  'agenda:read': ['admin', 'reception', 'barber'],
+  'agenda:write': ['admin', 'reception'],
 };
 export function can(role, permission) { return (POLICY[permission] ?? []).includes(role); }
 export function permissionsFor(role) { return Object.keys(POLICY).filter(p => can(role, p)); }
@@ -93,6 +95,24 @@ export function createAuth(db) {
     return { user: view(row), cookie: startSession(row) };
   }
 
+  /**
+   * Autorização pontual de um administrador (encaixe, desconto acima do limite) sem trocar de sessão.
+   * Usa o mesmo bloqueio por tentativas do login.
+   */
+  function verifyAdmin(cred) {
+    const { username, password } = cred ?? {};
+    const deny = () => { throw Object.assign(new Error('Usuário ou senha do administrador incorretos'), { status: 403, code: 'ADMIN_AUTH_FAILED' }); };
+    if (!validUsername(username) || typeof password !== 'string') deny();
+    const id = username.toLowerCase(), now = Date.now(), f = failures.get(id);
+    if (f?.until > now) throw Object.assign(new Error('Muitas tentativas. Aguarde um minuto.'), { status: 429, code: 'TOO_MANY_ATTEMPTS' });
+    const row = db.prepare("SELECT * FROM operator_account WHERE username=? COLLATE NOCASE AND enabled=1 AND role='admin'").get(username);
+    const actual = hashPassword(password, row?.password_salt ?? '0'.repeat(32));
+    const ok = timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(row?.password_hash ?? '0'.repeat(128), 'hex')) && !!row;
+    if (!ok) { const count = (f?.count ?? 0) + 1; failures.set(id, { count, until: count >= 5 ? now + LOCK_MS : 0 }); deny(); }
+    failures.delete(id);
+    return view(row);
+  }
+
   function logout(req) {
     const token = tokenOf(req);
     if (token) sessions.delete(digest(token));
@@ -121,5 +141,5 @@ export function createAuth(db) {
     return view({ ...row, enabled: enabled ? 1 : 0 });
   }
 
-  return { configured, setup, login, logout, currentUser, listOperators, createOperator, setEnabled };
+  return { configured, setup, login, logout, currentUser, listOperators, createOperator, setEnabled, verifyAdmin };
 }

@@ -1,5 +1,6 @@
 import { createTheme, MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
+import { DatesProvider } from '@mantine/dates';
 
 // Azul ArtiSys como cor principal; vermelho de barbearia só como acento.
 const theme = createTheme({
@@ -19,6 +20,6 @@ const theme = createTheme({
 export function Theme({ children }) {
   return <MantineProvider theme={theme} defaultColorScheme="light">
     <Notifications position="top-right" limit={3} />
-    {children}
+    <DatesProvider settings={{ locale: 'pt-br', firstDayOfWeek: 0 }}>{children}</DatesProvider>
   </MantineProvider>;
 }

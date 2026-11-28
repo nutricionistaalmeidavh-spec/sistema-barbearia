@@ -15,6 +15,7 @@ import { createBackup, listBackups, lastBackupAt, ensureDailyBackup, rotateBacku
 import { audit } from './audit.mjs';
 import * as catalog from './catalog.mjs';
 import * as clients from './clients.mjs';
+import * as agenda from './agenda.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../../package.json', import.meta.url)), 'utf8'));
 const uiDir = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
@@ -177,6 +178,27 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
       return write('clients:write', () => clients.importClients(db, user, body), 201);
     }
 
+    /* ---------- Agenda ---------- */
+    const adminGate = { authorizeAdmin: cred => auth.verifyAdmin(cred) };
+    if (m === 'GET' && route === '/api/agenda') {
+      need('agenda:read');
+      return send(res, 200, agenda.agendaDay(db, url.searchParams.get('date') ?? agenda.localDate(now())));
+    }
+    if (m === 'GET' && route === '/api/agenda/free') {
+      need('agenda:read');
+      const duration = Number(url.searchParams.get('duration'));
+      if (!Number.isInteger(duration) || duration < 5 || duration > 600) bad('Duração inválida');
+      return send(res, 200, agenda.nextFree(db, { barberId: url.searchParams.get('barberId'), date: url.searchParams.get('date'), duration }));
+    }
+    if (m === 'POST' && route === '/api/appointments') return write('agenda:write', () => agenda.createAppointment(db, user, body, adminGate), 201);
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/appointments/${ID}$`)))) { need('agenda:read'); return send(res, 200, agenda.getAppointment(db, hit[1])); }
+    if (m === 'PATCH' && (hit = route.match(new RegExp(`^/api/appointments/${ID}$`)))) return write('agenda:write', () => agenda.updateAppointment(db, user, hit[1], body, adminGate));
+    if (m === 'POST' && (hit = route.match(new RegExp(`^/api/appointments/${ID}/status$`)))) return write('agenda:write', () => agenda.setStatus(db, user, hit[1], body, now()));
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/clients/${ID}/appointments$`)))) { need('clients:read'); return send(res, 200, agenda.clientHistory(db, hit[1])); }
+    if (m === 'GET' && route === '/api/waitlist') { need('agenda:read'); return send(res, 200, agenda.listWaitlist(db)); }
+    if (m === 'POST' && route === '/api/waitlist') return write('agenda:write', () => agenda.addWaitlist(db, user, body), 201);
+    if (m === 'POST' && (hit = route.match(new RegExp(`^/api/waitlist/${ID}/status$`)))) return write('agenda:write', () => agenda.markWaitlist(db, user, hit[1], body?.status));
+
     return send(res, 404, { code: 'NOT_FOUND', message: 'Rota inexistente' });
   }
 
@@ -187,7 +209,7 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
         handle(req, res).catch(e => {
           const status = e.status ?? 500;
           if (status === 500) console.error(e);
-          if (!res.headersSent) send(res, status, { code: e.code ?? 'INTERNAL', message: status === 500 ? 'Erro interno. Nada foi gravado.' : e.message });
+          if (!res.headersSent) send(res, status, { code: e.code ?? 'INTERNAL', message: status === 500 ? 'Erro interno. Nada foi gravado.' : e.message, ...(e.details !== undefined && status !== 500 ? { details: e.details } : {}) });
         });
       });
       return new Promise((resolve, reject) => {
