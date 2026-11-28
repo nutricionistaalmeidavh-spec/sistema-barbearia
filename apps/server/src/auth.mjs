@@ -28,6 +28,9 @@ const POLICY = {
   'clients:write': ['admin', 'reception'],
   'agenda:read': ['admin', 'reception', 'barber'],
   'agenda:write': ['admin', 'reception'],
+  'comanda:write': ['admin', 'reception'],
+  'cash:operate': ['admin', 'reception'],
+  'cash:history': ['admin'],
 };
 export function can(role, permission) { return (POLICY[permission] ?? []).includes(role); }
 export function permissionsFor(role) { return Object.keys(POLICY).filter(p => can(role, p)); }

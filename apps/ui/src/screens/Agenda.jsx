@@ -3,7 +3,7 @@ import { Paper, Group, Button, ActionIcon, Text, Badge, Stack, Drawer, Switch, T
 import { ResourcesDayView } from '@mantine/schedule';
 import { DatePickerInput } from '@mantine/dates';
 import { notifications } from '@mantine/notifications';
-import { ChevronLeft, ChevronRight, Plus, ListTodo, MessageCircle, CalendarClock, UserCheck, Scissors, CheckCircle2, XCircle, UserX, Undo2, Pencil, Trash2, AlertTriangle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, ListTodo, MessageCircle, CalendarClock, UserCheck, Scissors, CheckCircle2, XCircle, UserX, Undo2, Pencil, Trash2, AlertTriangle, ReceiptText } from 'lucide-react';
 import { api, commandId } from '../api.js';
 import { brl } from '../kit/fields.jsx';
 import { useGuard } from '../kit/guard.jsx';
@@ -20,12 +20,12 @@ const ACTIONS = {
   scheduled: [['confirmed', 'Confirmar', UserCheck], ['arrived', 'Chegou', UserCheck]],
   confirmed: [['arrived', 'Chegou', UserCheck], ['scheduled', 'Desfazer confirmação', Undo2]],
   arrived: [['in_service', 'Iniciar atendimento', Scissors], ['confirmed', 'Ainda não chegou', Undo2]],
-  in_service: [['done', 'Concluir', CheckCircle2], ['arrived', 'Voltar para "chegou"', Undo2]],
+  in_service: [['arrived', 'Voltar para "chegou"', Undo2]],
   no_show: [['scheduled', 'Desfazer falta', Undo2]],
 };
 const LABELS = { today: 'Hoje', next: 'Próximo dia', previous: 'Dia anterior', day: 'Dia', week: 'Semana', month: 'Mês', year: 'Ano', more: 'mais', noEvents: 'Sem agendamentos', timeSlot: 'Horário', allDay: 'Dia todo', resource: 'Barbeiro', resources: 'Barbeiros', resourceSlot: 'Horário livre', moreLabel: n => `+${n}` };
 
-export function Agenda({ settings, isAdmin, canWrite }) {
+export function Agenda({ settings, isAdmin, canWrite, canComanda, go }) {
   const [date, setDate] = useState(todayStr()), [data, setData] = useState(null), [error, setError] = useState('');
   const [barbers, setBarbers] = useState([]), [services, setServices] = useState([]);
   const [form, setForm] = useState(null), [open, setOpen] = useState(null), [showClosed, setShowClosed] = useState(false);
@@ -64,6 +64,10 @@ export function Agenda({ settings, isAdmin, canWrite }) {
   async function status(a, to, reason) {
     try { await api(`/api/appointments/${a.id}/status`, { method: 'POST', body: { commandId: commandId(), revision: a.revision, status: to, reason } }); load(); return true; }
     catch (e) { notifications.show({ color: 'red', message: e.message }); return false; }
+  }
+  async function openComanda(a) {
+    try { const k = await api('/api/comandas', { method: 'POST', body: { commandId: commandId(), appointmentId: a.id } }); go(`comandas/${k.id}`); }
+    catch (e) { if (e.code === 'COMANDA_EXISTS') go(`comandas/${e.details.id}`); else notifications.show({ color: 'red', message: e.message }); }
   }
   const canDrag = e => canWrite && e.display !== 'background' && ['scheduled', 'confirmed', 'arrived'].includes(e.payload?.status);
   const confirmText = a => `Olá, ${a.clientName.split(' ')[0]}! Confirmando seu horário na ${settings?.displayName ?? 'barbearia'}: ${new Date(a.date + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })} às ${a.start}. Posso confirmar?`;
@@ -145,7 +149,8 @@ export function Agenda({ settings, isAdmin, canWrite }) {
             {['scheduled', 'confirmed'].includes(current.status) && <Button id="st-no_show" variant="default" color="red" leftSection={<UserX size={16} />} onClick={() => status(current, 'no_show')}>Faltou</Button>}
             {['scheduled', 'confirmed', 'arrived'].includes(current.status) && <Button id="st-cancel" variant="subtle" color="red" leftSection={<XCircle size={16} />} onClick={() => setCancel({ a: current, reason: '' })}>Cancelar</Button>}
           </Group>
-          {current.status === 'in_service' && <Text size="xs" c="dimmed">Na próxima etapa, "Concluir" abre a comanda para receber.</Text>}
+          {canComanda && ['arrived', 'in_service', 'confirmed', 'scheduled'].includes(current.status) && <Button id="ag-comanda" size="md" leftSection={<ReceiptText size={18} />} onClick={() => openComanda(current)}>
+            {current.status === 'in_service' ? 'Fechar a conta (comanda)' : 'Abrir comanda'}</Button>}
         </>}
       </Stack>}
     </Drawer>

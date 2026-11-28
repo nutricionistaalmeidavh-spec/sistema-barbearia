@@ -48,8 +48,17 @@
 - [ ] Visão em colunas verticais (o componente atual só tem linhas)
 
 ## P3 Comanda e caixa
-- [ ] Comanda com pagamento dividido, desconto com PIN, gorjeta, estorno
-- [ ] Abertura, retirada, reforço e fechamento de caixa
+- [x] Comanda aberta pela agenda (já com serviços e barbeiro) ou avulsa; produto por nome ou código de barras
+- [x] Desconto em % ou R$, rateado entre os itens; acima do limite só com senha do administrador (RN-11)
+- [x] Gorjeta para um barbeiro, fora do faturamento
+- [x] Pagamento dividido em várias formas, troco no dinheiro; só fecha quando a soma bate (RN-10)
+- [x] Preço congelado e comissão calculada por item no fechamento (serviço → exceção do barbeiro → serviço → barbeiro → padrão)
+- [x] Comanda fechada não se edita: estorno com motivo e senha do administrador, anulando a comissão (RN-13)
+- [x] Sem caixa aberto não se recebe (RN-12); abertura com troco, sangria e suprimento com motivo
+- [x] Fechamento com contagem do dinheiro, diferença com observação obrigatória; histórico para o administrador
+- [x] Script de captura da etapa (`scripts/capture-p3.mjs`)
+- [ ] Recibo impresso / térmico
+- [ ] Taxa da maquininha por forma de pagamento
 
 ## P4 Comissões, estoque e relatórios
 - [ ] Regras de comissão, vales, fechamento de período com PDF
