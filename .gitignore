@@ -11,3 +11,7 @@ backups/
 artifacts/
 midia/capturas/
 apps/ui/dist/
+apps/desktop/edition-manifest.json
+*.pem
+*.key
+instalacao.json

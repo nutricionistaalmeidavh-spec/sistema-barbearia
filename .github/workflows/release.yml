@@ -1,0 +1,32 @@
+name: Publicar versão (Windows)
+# Dispara com uma tag v* (ex.: git tag v1.0.0 && git push origin v1.0.0).
+# Cria um RASCUNHO de release com o instalador e o latest.yml. Só depois de você clicar
+# em "Publish release" no GitHub é que as barbearias recebem a atualização.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Conferir versão da tag
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME diferente do package.json (v$v)"; exit 1; }
+      - name: Dependências
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix apps/ui --ignore-scripts --no-audit --no-fund
+      - name: Testes
+        run: npm test
+      - name: Gerar e anexar ao rascunho da release (edição livre)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run release:win

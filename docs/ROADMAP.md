@@ -71,3 +71,18 @@
 - [x] Script de captura da etapa (`scripts/capture-p4.mjs`)
 - [ ] Taxa da maquininha descontada da base da comissão (RN-17, configurável)
 - [ ] Gráficos com Mantine Charts se as barras simples não bastarem
+
+## P5 Fechamento (versão candidata 0.9.0)
+- [x] Restaurar backup pela tela: senha do administrador de novo, backup conferido antes, troca ao reiniciar com o banco fechado
+- [x] Os dados de antes da restauração ficam na lista como "Antes de restaurar" (dá para desfazer); backup ruim não prende o sistema
+- [x] Atualização automática (electron-updater): baixa em segundo plano, instala ao fechar ou com "Reiniciar e atualizar agora"
+- [x] Publicação de versão: tag `v*` gera rascunho de release no GitHub; só chega nas barbearias depois de publicar o rascunho
+- [x] Edição comercial ArtiSys: licença Ed25519 offline presa ao código da instalação, 14 dias de teste, depois só consulta (nunca prende os dados)
+- [x] `npm run license` (gerar chaves, emitir e conferir licenças) e `npm run build:edition` (instalador comercial só com a chave pública)
+- [x] Tela "Sobre e licença" com versão, código da instalação, ativação e atualizações
+- [x] Roteiro de instalação e homologação no PC da barbearia (`docs/INSTALACAO.md`)
+- [ ] Homologação num PC real de barbearia (passo do Victor, com o roteiro)
+- [ ] Assinatura de código do instalador (certificado pago; sem ela o Windows mostra o aviso do SmartScreen)
+- [ ] Revogação de licença (lista negra assinada) e atualização da edição comercial por endereço próprio
+- [ ] 1.0.0 depois da homologação
+

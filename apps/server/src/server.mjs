@@ -22,6 +22,8 @@ import { setClock } from './clock.mjs';
 import * as stock from './stock.mjs';
 import * as commissions from './commissions.mjs';
 import * as reports from './reports.mjs';
+import { applyPendingRestore, requestRestore, pendingRestore, cancelRestore } from './restore.mjs';
+import { createLicensing, readEdition, allowedWithoutLicense } from './license.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../../package.json', import.meta.url)), 'utf8'));
 const uiDir = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
@@ -58,10 +60,14 @@ function serveUi(res, route) {
   fs.createReadStream(target).pipe(res);
 }
 
-export function createApp({ dataPath = defaultDataPath(), now = () => new Date(), autoBackup = true } = {}) {
+export function createApp({ dataPath = defaultDataPath(), now = () => new Date(), autoBackup = true, edition = readEdition() } = {}) {
   setClock(now);
+  // Restauração pedida pela tela: troca o arquivo antes de abrir o banco.
+  const restored = applyPendingRestore(dataPath, now());
   const db = openDatabase(dataPath);
+  if (restored) audit(db, 'backup', restored.ok ? 'BACKUP_RESTORED' : 'BACKUP_RESTORE_FAILED', restored, restored.requestedBy ?? 'system');
   const auth = createAuth(db);
+  const licensing = createLicensing({ dataPath, now, edition });
   let server, origin, timer;
 
   const runDaily = () => { try { if (auth.configured()) ensureDailyBackup(db, now()); } catch (e) { console.error('Backup diário falhou:', e.message); } };
@@ -78,7 +84,8 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     const body = await readJson(req, route === '/api/clients/import' ? 3_000_000 : 256_000);
     const m = req.method;
 
-    if (m === 'GET' && route === '/api/health') return send(res, 200, { ok: true, version: pkg.version, schema: schemaVersion(db) });
+    if (m === 'GET' && route === '/api/health') return send(res, 200, { ok: true, version: pkg.version, schema: schemaVersion(db), edition: edition.edition });
+    if (m === 'GET' && route === '/api/license') return send(res, 200, { ...licensing.status(), version: pkg.version });
 
     if (m === 'GET' && route === '/api/auth/status') {
       const user = auth.currentUser(req);
@@ -98,6 +105,16 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     const user = auth.currentUser(req);
     if (!user) throw new HttpError(401, 'AUTH_REQUIRED', 'Entre com seu usuário');
     const need = p => { if (!can(user.role, p)) forbidden(); };
+
+    // Edição comercial sem licença: tudo continua visível, mas nada novo é lançado.
+    if (!allowedWithoutLicense(m, route) && !licensing.status().licensed)
+      throw new HttpError(402, 'LICENSE_REQUIRED', 'Licença necessária para lançar. Peça ao administrador para ativar em Sobre e licença.');
+    if (m === 'POST' && route === '/api/license') {
+      need('settings:write');
+      const r = licensing.activate(body?.token);
+      audit(db, 'license', 'LICENSE_ACTIVATED', { licenseId: r.licenseId, customer: r.customer, expiresAt: r.expiresAt }, user.id);
+      return send(res, 200, r);
+    }
 
     if (m === 'GET' && route === '/api/settings') { need('settings:read'); return send(res, 200, readSettings(db)); }
     if (m === 'PUT' && route === '/api/settings') {
@@ -130,7 +147,20 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
       return send(res, 200, { items: rows, next: rows.length === limit ? rows.at(-1).createdAt : null });
     }
 
-    if (m === 'GET' && route === '/api/backups') { need('backup:manage'); return send(res, 200, { lastBackupAt: lastBackupAt(db), items: listBackups(db) }); }
+    if (m === 'GET' && route === '/api/backups') { need('backup:manage'); return send(res, 200, { lastBackupAt: lastBackupAt(db), items: listBackups(db), pendingRestore: pendingRestore(dataPath), lastRestore: restored }); }
+    if (m === 'POST' && route === '/api/backups/restore') {
+      need('backup:manage');
+      // Troca todos os dados: pede a senha de novo, mesmo já estando logado.
+      auth.verifyAdmin({ username: user.username, password: body?.password });
+      const r = requestRestore(dataPath, body?.fileName, user, now());
+      audit(db, 'backup', 'BACKUP_RESTORE_REQUESTED', { fileName: r.fileName, schemaVersion: r.schemaVersion }, user.id);
+      return send(res, 202, { ...r, restartRequired: true });
+    }
+    if (m === 'DELETE' && route === '/api/backups/restore') {
+      need('backup:manage');
+      if (cancelRestore(dataPath)) audit(db, 'backup', 'BACKUP_RESTORE_CANCELLED', {}, user.id);
+      return send(res, 200, { pendingRestore: null });
+    }
     if (m === 'POST' && route === '/api/backups') {
       need('backup:manage');
       // VACUUM INTO não roda dentro de transação; o nome com data e hora evita duplicar.
@@ -264,7 +294,8 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     },
     async close() {
       clearInterval(timer);
-      if (server?.listening) await new Promise(r => server.close(r));
+      // Fecha também conexões presas (keep-alive da tela) para o app nunca travar ao sair ou reiniciar.
+      if (server?.listening) await new Promise(r => { server.close(r); server.closeAllConnections(); });
       db.close();
     },
   };

@@ -1,11 +1,13 @@
 {
   "name": "nexus-barber",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.9.0",
   "type": "module",
   "description": "Nexus Barber: gestão local-first para barbearias (não fiscal)",
   "license": "MIT",
-  "engines": { "node": ">=22.16.0" },
+  "engines": {
+    "node": ">=22.16.0"
+  },
   "main": "apps/desktop/main.cjs",
   "scripts": {
     "start": "node apps/server/src/index.mjs",
@@ -17,7 +19,10 @@
     "desktop": "electron .",
     "predesktop": "npm run ui:build",
     "build:win": "npm run ui:build && electron-builder --win --publish never",
-    "build:linux": "npm run ui:build && electron-builder --linux --publish never"
+    "build:linux": "npm run ui:build && electron-builder --linux --publish never",
+    "release:win": "npm run ui:build && electron-builder --win --publish always",
+    "license": "node scripts/license.mjs",
+    "build:edition": "node scripts/package-edition.mjs"
   },
   "devDependencies": {
     "electron": "45.3.4",
@@ -30,16 +35,37 @@
     "files": [
       "apps/desktop/main.cjs",
       "apps/desktop/preload.cjs",
+      "apps/desktop/edition-manifest.json",
       "apps/server/src/**/*",
       "apps/server/migrations/**/*",
       "apps/ui/dist/**/*",
       "packages/domain/src/**/*",
       "package.json"
     ],
-    "directories": { "output": "artifacts" },
-    "win": { "target": "nsis" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "linux": { "target": "AppImage" },
-    "publish": null
+    "directories": {
+      "output": "artifacts"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Nexus-Barber-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": "AppImage"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "nutricionistaalmeidavh-spec",
+        "repo": "sistema-barbearia",
+        "releaseType": "draft"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }
