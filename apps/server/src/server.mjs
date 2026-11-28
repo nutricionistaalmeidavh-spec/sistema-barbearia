@@ -16,6 +16,8 @@ import { audit } from './audit.mjs';
 import * as catalog from './catalog.mjs';
 import * as clients from './clients.mjs';
 import * as agenda from './agenda.mjs';
+import * as comanda from './comanda.mjs';
+import * as cash from './cash.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../../package.json', import.meta.url)), 'utf8'));
 const uiDir = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
@@ -198,6 +200,21 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     if (m === 'GET' && route === '/api/waitlist') { need('agenda:read'); return send(res, 200, agenda.listWaitlist(db)); }
     if (m === 'POST' && route === '/api/waitlist') return write('agenda:write', () => agenda.addWaitlist(db, user, body), 201);
     if (m === 'POST' && (hit = route.match(new RegExp(`^/api/waitlist/${ID}/status$`)))) return write('agenda:write', () => agenda.markWaitlist(db, user, hit[1], body?.status));
+
+    /* ---------- Comanda e caixa ---------- */
+    if (m === 'GET' && route === '/api/comandas') { need('comanda:write'); return send(res, 200, comanda.listComandas(db, { day: url.searchParams.get('day') ?? agenda.localDate(now()) })); }
+    if (m === 'POST' && route === '/api/comandas') return write('comanda:write', () => comanda.openComanda(db, user, body), 201);
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/comandas/${ID}$`)))) { need('comanda:write'); return send(res, 200, comanda.getComanda(db, hit[1])); }
+    if (m === 'PUT' && (hit = route.match(new RegExp(`^/api/comandas/${ID}$`)))) return write('comanda:write', () => comanda.updateComanda(db, user, hit[1], body, adminGate));
+    if (m === 'POST' && (hit = route.match(new RegExp(`^/api/comandas/${ID}/close$`)))) return write('comanda:write', () => comanda.closeComanda(db, user, hit[1], body));
+    if (m === 'POST' && (hit = route.match(new RegExp(`^/api/comandas/${ID}/cancel$`)))) return write('comanda:write', () => comanda.cancelComanda(db, user, hit[1], body));
+    if (m === 'POST' && (hit = route.match(new RegExp(`^/api/comandas/${ID}/refund$`)))) return write('comanda:write', () => comanda.refundComanda(db, user, hit[1], body, adminGate));
+    if (m === 'GET' && route === '/api/cash') { need('cash:operate'); return send(res, 200, { current: cash.currentCash(db) }); }
+    if (m === 'GET' && route === '/api/cash/sessions') { need('cash:history'); return send(res, 200, cash.listSessions(db)); }
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/cash/sessions/${ID}$`)))) { need('cash:history'); return send(res, 200, cash.getSession(db, hit[1])); }
+    if (m === 'POST' && route === '/api/cash/open') return write('cash:operate', () => cash.openCash(db, user, body), 201);
+    if (m === 'POST' && route === '/api/cash/movements') return write('cash:operate', () => cash.addMovement(db, user, body), 201);
+    if (m === 'POST' && route === '/api/cash/close') return write('cash:operate', () => cash.closeCash(db, user, body));
 
     return send(res, 404, { code: 'NOT_FOUND', message: 'Rota inexistente' });
   }
