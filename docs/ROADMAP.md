@@ -57,7 +57,7 @@
 - [x] Sem caixa aberto não se recebe (RN-12); abertura com troco, sangria e suprimento com motivo
 - [x] Fechamento com contagem do dinheiro, diferença com observação obrigatória; histórico para o administrador
 - [x] Script de captura da etapa (`scripts/capture-p3.mjs`)
-- [ ] Recibo impresso / térmico
+- [x] Recibo impresso / térmico (V2)
 - [ ] Taxa da maquininha por forma de pagamento
 
 ## P4 Comissões, estoque e relatórios
@@ -86,3 +86,18 @@
 - [ ] Revogação de licença (lista negra assinada) e atualização da edição comercial por endereço próprio
 - [ ] 1.0.0 depois da homologação
 
+
+## V2 Impressora, financeiro, aniversariantes e exportação (0.10.0)
+- [x] Recibo não fiscal e conferência da comanda na impressora térmica (58 ou 80 mm), direto pelo Electron sem janela; 2ª via; impressão ao fechar opcional
+- [x] Configuração da impressora: escolher a impressora do Windows, papel, cabeçalho, mensagem final e página de teste
+- [x] Fiado como forma de pagamento: só cliente cadastrado, vencimento padrão, limite por cliente (acima só com a senha do dono), não entra na gaveta
+- [x] Tela Fiado: quem deve, vencidos, lembrete pelo WhatsApp (wa.me) e recebimento no caixa que quita primeiro o que vence antes
+- [x] Estorno de comanda com fiado: o que já foi pago volta pelo caixa e o resto é cancelado
+- [x] Contas a pagar e a receber (só o dono): categorias, repetição mensal, pagamento parcial, pagar com o dinheiro do caixa, vencidas/hoje/próximos 7 dias no Início
+- [x] Aniversariantes: hoje, próximos 7 dias e mês, idade, última visita e "Dar parabéns" no WhatsApp com mensagem das Configurações
+- [x] Exportação em Excel (.xlsx) e CSV: clientes, comandas, caixa, comissões e contas, só pelo dono e registrada na auditoria
+- [x] Migração 8 preserva pagamentos e movimentos de caixa de bancos antigos
+- [x] Script de captura da etapa (`scripts/capture-v2.mjs`)
+- [ ] Testar com uma impressora térmica real (Elgin, Bematech, Epson) no PC da barbearia
+- [ ] Gaveta de dinheiro acionada pela impressora (comando ESC/POS)
+- [ ] Assinatura/clube e agendamento online (fora da V2)

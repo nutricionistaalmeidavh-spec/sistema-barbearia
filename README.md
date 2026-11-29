@@ -2,7 +2,7 @@
 
 Sistema **desktop, local e offline-first** para gestão de barbearias: agenda por barbeiro, clientes, comandas, caixa, comissões, estoque, relatórios e backup automático. Funciona sem internet, com os dados guardados em um banco SQLite no próprio computador.
 
-> 🚧 P0 (fundação) pronta: primeiro acesso, perfis, auditoria, configurações e backup. Veja o [roadmap](docs/ROADMAP.md) e o [planejamento](docs/planejamento.md).
+> Versão 0.10.0: MVP completo e V2 (impressora térmica, fiado, contas, aniversariantes e exportação). Veja o [roadmap](docs/ROADMAP.md) e o [planejamento](docs/planejamento.md).
 
 ## Funcionalidades do MVP
 
@@ -14,6 +14,14 @@ Sistema **desktop, local e offline-first** para gestão de barbearias: agenda po
 - **Estoque** com baixa automática na venda e alerta de mínimo
 - **Relatórios** de faturamento, por barbeiro, por serviço e por forma de pagamento
 - **Backup** automático diário e restauração
+
+## Novidades da V2
+
+- **Impressora térmica** (58 ou 80 mm): recibo não fiscal e conferência da comanda
+- **Fiado** com limite por cliente, lembrete pelo WhatsApp e recebimento no caixa
+- **Contas a pagar e a receber**, com repetição mensal e vencidas no Início
+- **Aniversariantes** do dia, da semana e do mês, com parabéns pelo WhatsApp
+- **Exportação** para Excel e CSV de clientes, comandas, caixa, comissões e contas
 
 ## Stack
 
