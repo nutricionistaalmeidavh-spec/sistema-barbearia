@@ -63,3 +63,22 @@ Fazer com dados reais de um dia, junto com a recepção:
 - [ ] Desligar o PC sem fechar o sistema (simular queda de energia) e abrir de novo: os dados do dia estão lá.
 - [ ] Anotar o que a recepção achou difícil (vira ajuste de tela).
 - [ ] Tudo certo: subir a versão para 1.0.0 e publicar.
+
+## Celular dos barbeiros (Wi-Fi da barbearia)
+
+Cada barbeiro pode consultar no próprio celular a agenda dele e as comissões desde o último acerto. Pelo celular dá só para consultar: ninguém marca, recebe ou muda nada.
+
+1. Em **Usuários**, crie um usuário com o perfil **Barbeiro** para cada um.
+2. Em **Barbeiros**, abra o cadastro e escolha esse usuário em "Usuário do barbeiro no sistema". Se o nome do usuário for igual ao do cadastro, a ligação é automática.
+3. Em **Configurações**, ligue **Celular dos barbeiros**. Aparecem o endereço (por exemplo `http://192.168.0.10:3535`) e um QR code.
+4. No celular, conectado ao mesmo Wi-Fi, abra o endereço ou leia o QR code e entre com o usuário do barbeiro.
+
+Regras de segurança:
+- Fica desligado até o dono ligar.
+- Só aceita aparelhos da rede local; ninguém consegue abrir pela internet.
+- Só usuários com o perfil Barbeiro entram pelo celular.
+- Cada barbeiro vê apenas a própria coluna da agenda.
+
+**Firewall:** na primeira vez, o Windows pode perguntar se o Nexus Barber pode usar a rede. Marque "Redes privadas".
+
+**Porta em uso:** se outro programa já usa a porta 3535, a tela de Configurações avisa.

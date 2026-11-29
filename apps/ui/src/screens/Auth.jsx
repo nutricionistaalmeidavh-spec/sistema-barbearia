@@ -32,7 +32,7 @@ export function Setup({ onDone }) {
   </Paper></div>;
 }
 
-export function Login({ onDone }) {
+export function Login({ onDone, hint }) {
   const [f, setF] = useState({ username: '', password: '' });
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function submit(e) {
@@ -45,6 +45,7 @@ export function Login({ onDone }) {
     <Stack gap="md">
       <Brand />
       <Title order={2} mt="xs">Entrar</Title>
+      {hint && <Text size="sm" c="dimmed" mt={-8}>{hint}</Text>}
       <TextInput id="login-user" label="Usuário" leftSection={<User size={16} />} value={f.username} onChange={e => setF({ ...f, username: e.currentTarget.value })} required autoFocus autoComplete="username" />
       <PasswordInput id="login-pass" label="Senha" leftSection={<Lock size={16} />} value={f.password} onChange={e => setF({ ...f, password: e.currentTarget.value })} required autoComplete="current-password" />
       {error && <Alert color="red" variant="light">{error}</Alert>}
