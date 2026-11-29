@@ -136,7 +136,7 @@ const nav = async label => { await page.locator('.mantine-AppShell-navbar').getB
 await page.goto(origin + '/ui/#home'); await page.reload();
 
 /* 1. Painel do dia (administrador) */
-await page.getByText('Faturamento de hoje').waitFor();
+await page.getByText('Faturamento hoje').first().waitFor();
 await shot('painel-do-dia', 'Início virou o painel do dia: faturamento, ticket médio, atendimentos, caixa, mês até agora, comissões a pagar, próximos clientes e o que repor.');
 
 /* 2. Estoque */
@@ -193,7 +193,7 @@ await shot('relatorio-7-dias', 'Últimos 7 dias. O botão "Exportar para Excel" 
 /* 5. Recepção: painel sem valores de comissão */
 await login('ana', RECEPTION_PASS);
 await page.goto(origin + '/ui/#home'); await page.reload();
-await page.getByText('Faturamento de hoje').waitFor();
+await page.getByText('Faturamento hoje').first().waitFor();
 await shot('painel-da-recepcao', 'A recepção vê o mesmo painel do dia, mas sem comissões, relatórios do mês e fechamentos, que são do dono.');
 
 await ctx.close(); await browser.close(); await app.close();
