@@ -4,11 +4,14 @@ import { ResourcesDayView } from '@mantine/schedule';
 import { DatePickerInput } from '@mantine/dates';
 import { notifications } from '@mantine/notifications';
 import { ChevronLeft, ChevronRight, Plus, ListTodo, MessageCircle, CalendarClock, UserCheck, Scissors, CheckCircle2, XCircle, UserX, Undo2, Pencil, Trash2, AlertTriangle, ReceiptText, CircleHelp } from 'lucide-react';
+import { DateField } from '../kit/datetime.jsx';
 import { api, commandId } from '../api.js';
 import { brl } from '../kit/fields.jsx';
 import { useGuard } from '../kit/guard.jsx';
 import { AppointmentForm } from './AppointmentForm.jsx';
 
+// Hoje: abre a agenda ~30 min antes da hora atual (em telas baixas só caberia a manhã).
+const scrollTime = date => { const d = new Date(); if (date !== todayStr()) return '08:45:00'; const m = Math.max(7 * 60, Math.min(19 * 60, d.getHours() * 60 + d.getMinutes() - 30)); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`; };
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const addDays = (date, n) => { const [y, m, d] = date.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.toISOString().slice(0, 10); };
 const longDate = date => { const t = new Date(date + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -25,11 +28,12 @@ const ACTIONS = {
 };
 const LABELS = { today: 'Hoje', next: 'Próximo dia', previous: 'Dia anterior', day: 'Dia', week: 'Semana', month: 'Mês', year: 'Ano', more: 'mais', noEvents: 'Sem agendamentos', timeSlot: 'Horário', allDay: 'Dia todo', resource: 'Barbeiro', resources: 'Barbeiros', resourceSlot: 'Horário livre', moreLabel: n => `+${n}` };
 
-export function Agenda({ settings, isAdmin, canWrite, canComanda, go }) {
+export function Agenda({ settings, isAdmin, canWrite, canComanda, myBarberId, go }) {
   const [date, setDate] = useState(todayStr()), [data, setData] = useState(null), [error, setError] = useState('');
   const [barbers, setBarbers] = useState([]), [services, setServices] = useState([]);
   const [form, setForm] = useState(null), [open, setOpen] = useState(null), [showClosed, setShowClosed] = useState(false);
-  const [wait, setWait] = useState(null), [cancel, setCancel] = useState(null);
+  const [wait, setWait] = useState(null), [cancel, setCancel] = useState(null), [onlyMine, setOnlyMine] = useState(!!myBarberId);
+  const mine = b => !onlyMine || !myBarberId || b === myBarberId;
   const guard = useGuard({ isAdmin });
 
   const load = useCallback(() => api(`/api/agenda?date=${date}`).then(setData).catch(e => setError(e.message)), [date]);
@@ -37,20 +41,20 @@ export function Agenda({ settings, isAdmin, canWrite, canComanda, go }) {
   useEffect(() => { api('/api/barbers').then(setBarbers); api('/api/services').then(setServices); }, []);
   const current = open && data?.appointments.find(a => a.id === open);
 
-  const resources = useMemo(() => (data?.barbers ?? []).map(b => ({ id: b.id, label: b.name, color: b.color, payload: b })), [data]);
+  const resources = useMemo(() => (data?.barbers ?? []).filter(b => mine(b.id)).map(b => ({ id: b.id, label: b.name, color: b.color, payload: b })), [data, onlyMine]);
   const events = useMemo(() => {
     if (!data) return [];
-    const appts = data.appointments.filter(a => showClosed || (a.status !== 'cancelled' && a.status !== 'no_show')).map(a => ({
+    const appts = data.appointments.filter(a => mine(a.barberId) && (showClosed || (a.status !== 'cancelled' && a.status !== 'no_show'))).map(a => ({
       id: a.id, title: a.clientName, start: `${date} ${a.start}:00`, end: `${date} ${a.end}:00`, resourceId: a.barberId,
       color: STATUS_STYLE[a.status].color ?? data.barbers.find(b => b.id === a.barberId)?.color ?? 'blue', variant: STATUS_STYLE[a.status].variant, payload: a,
     }));
     // Bloqueios e fora da jornada aparecem como fundo, para a recepção ver onde não dá para marcar.
-    const background = data.barbers.flatMap(b => [
+    const background = data.barbers.filter(b => mine(b.id)).flatMap(b => [
       ...b.blocks.map((x, i) => ({ id: `blk-${b.id}-${i}`, title: x.reason, start: `${date} ${x.start}:00`, end: `${date} ${x.end}:00`, resourceId: b.id, color: 'gray', display: 'background' })),
       ...(b.day.length === 0 ? [{ id: `off-${b.id}`, title: 'Não trabalha', start: `${date} 07:00:00`, end: `${date} 22:00:00`, resourceId: b.id, color: 'gray', display: 'background' }] : []),
     ]);
     return [...background, ...appts];
-  }, [data, showClosed, date]);
+  }, [data, showClosed, date, onlyMine]);
 
   async function move({ eventId, newStart, newEnd, resourceId }) {
     const a = data.appointments.find(x => x.id === eventId); if (!a) return;
@@ -83,6 +87,7 @@ export function Agenda({ settings, isAdmin, canWrite, canComanda, go }) {
         <Title order={3} ml="xs">{longDate(date)}</Title>
       </Group>
       <Group gap="xs">
+        {myBarberId && <Switch id="ag-only-mine" size="sm" label="Só a minha agenda" checked={onlyMine} onChange={e => setOnlyMine(e.currentTarget.checked)} />}
         <Switch size="sm" label="Mostrar cancelados e faltas" checked={showClosed} onChange={e => setShowClosed(e.currentTarget.checked)} />
         <Indicator label={data?.waiting} size={18} disabled={!data?.waiting} color="orange">
           <Button id="ag-wait" variant="default" leftSection={<ListTodo size={18} />} onClick={() => setWait(true)}>Fila de espera</Button>
@@ -103,7 +108,7 @@ export function Agenda({ settings, isAdmin, canWrite, canComanda, go }) {
     {data && data.barbers.length > 0 && <Paper withBorder p={0} style={{ overflow: 'hidden' }}>
       <ResourcesDayView
         date={date} onDateChange={setDate} resources={resources} events={events} withHeader={false} locale="pt-br" labels={LABELS}
-        startTime="07:00:00" endTime="22:00:00" startScrollTime="08:45:00" slotWidth={64} rowHeight={86} intervalMinutes={data.slotMinutes} slotLabelFormat="HH:mm"
+        startTime="07:00:00" endTime="22:00:00" startScrollTime={scrollTime(date)} slotWidth={64} rowHeight={86} intervalMinutes={data.slotMinutes} slotLabelFormat="HH:mm"
         highlightBusinessHours businessHours={['09:00:00', '19:00:00']} withCurrentTimeIndicator={date === todayStr()}
         mode={canWrite ? 'default' : 'static'} withEventsDragAndDrop={canWrite} canDragEvent={canDrag} eventDragInterval={5}
         withEventResize={canWrite} canResizeEvent={canDrag} eventResizeInterval={5}
@@ -197,7 +202,7 @@ function Waitlist({ opened, onClose, barbers, services, date, canWrite, onBook, 
         <Group grow><TextInput id="wait-name" label="Nome" value={f.clientName} onChange={e => setF({ ...f, clientName: e.currentTarget.value })} required data-autofocus />
           <TextInput id="wait-phone" label="Celular" value={f.phone} onChange={e => setF({ ...f, phone: e.currentTarget.value })} /></Group>
         <Group grow><Select label="Barbeiro" data={[{ value: '', label: 'Qualquer um' }, ...barbers.map(b => ({ value: b.id, label: b.name }))]} value={f.barberId} onChange={v => setF({ ...f, barberId: v ?? '' })} allowDeselect={false} />
-          <TextInput type="date" label="Dia" value={f.date} onChange={e => setF({ ...f, date: e.currentTarget.value })} /></Group>
+          <DateField label="Dia" value={f.date} onChange={v => setF({ ...f, date: v })} clearable /></Group>
         <MultiSelect label="Serviços" data={services.map(s => ({ value: s.id, label: s.name }))} value={f.serviceIds} onChange={v => setF({ ...f, serviceIds: v })} />
         <TextInput id="wait-pref" label="Preferência" placeholder="Depois das 17h" value={f.preference} onChange={e => setF({ ...f, preference: e.currentTarget.value })} />
         {error && <Alert color="red" variant="light">{error}</Alert>}

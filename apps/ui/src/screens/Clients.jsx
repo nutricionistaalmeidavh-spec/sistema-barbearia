@@ -3,6 +3,7 @@ import { Paper, Text, Table, Badge, Button, Group, Stack, Modal, TextInput, Text
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { UserPlus, Search, MessageCircle, Upload, FileSpreadsheet, Contact } from 'lucide-react';
+import { DateField } from '../kit/datetime.jsx';
 import { api, commandId } from '../api.js';
 import { PageHeader, ActiveBadge } from '../kit/fields.jsx';
 
@@ -111,7 +112,7 @@ export function Clients() {
         </Group>
         <Group grow align="flex-start">
           <TextInput id="cli-email" label="E-mail" type="email" placeholder="opcional" value={f.email} onChange={e => set('email', e.currentTarget.value)} />
-          <TextInput id="cli-birth" label="Nascimento" type="date" value={f.birthdate} onChange={e => set('birthdate', e.currentTarget.value)} />
+          <DateField id="cli-birth" label="Nascimento" defaultLevel="decade" clearable value={f.birthdate} onChange={v => set('birthdate', v)} />
         </Group>
         <Textarea id="cli-notes" label="Observações" placeholder="Corte que gosta, alergias, preferências…" autosize minRows={2} maxLength={1000} value={f.notes} onChange={e => set('notes', e.currentTarget.value)} />
         {edit !== 'new' && <Switch label="Ativo" checked={f.active} onChange={e => set('active', e.currentTarget.checked)} />}

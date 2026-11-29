@@ -54,6 +54,27 @@ function ComandaCard({ k, active, onClick }) {
   </UnstyledButton>;
 }
 
+/** Cliente da comanda: busca no cadastro ou digita só o nome (cliente sem hora marcada). */
+function ClientPicker({ k, onPick }) {
+  const [q, setQ] = useState(''), [found, setFound] = useState([]);
+  useEffect(() => { if (!q.trim()) { setFound([]); return; } const t = setTimeout(() => api(`/api/clients?q=${encodeURIComponent(q)}&limit=8`).then(r => setFound(r.items)).catch(() => {}), 200); return () => clearTimeout(t); }, [q]);
+  const typed = q.trim();
+  const data = [...found.map(c => ({ value: c.id, label: c.phone ? `${c.name} · ${c.phone}` : c.name })),
+    ...(typed && !found.some(c => c.name.toLowerCase() === typed.toLowerCase()) ? [{ value: 'nome:' + typed, label: `Só o nome: "${typed}"` }] : [])];
+  return <Select id="cmd-client" aria-label="Cliente da comanda" size="xs" w={300} mt={4} searchable placeholder={k.clientName === 'Cliente avulso' ? 'Quem é o cliente? Nome ou celular' : 'Trocar o cliente: nome ou celular'}
+    data={data} value={null} searchValue={q} onSearchChange={setQ} filter={({ options }) => options} nothingFoundMessage={q ? 'Ninguém encontrado' : 'Digite para buscar'}
+    onChange={v => { if (!v) return; setQ(''); onPick(v.startsWith('nome:') ? { name: v.slice(5) } : { id: v }); }} />;
+}
+
+/** Sem o dono por perto: libera com motivo (fica na auditoria e aparece no Início do dono). */
+function ReasonBox({ onOk, busy, label }) {
+  const [r, setR] = useState('');
+  return <Group align="flex-end" gap="xs" mb="xs">
+    <TextInput id="appr-reason" size="xs" label="Motivo (o dono vê depois)" placeholder="Ex.: cliente amigo do Carlos" value={r} onChange={e => setR(e.currentTarget.value)} style={{ flex: 1 }} />
+    <Button id="appr-ok" size="xs" color="orange" loading={busy} disabled={!r.trim()} onClick={() => onOk(r.trim())}>{label}</Button>
+  </Group>;
+}
+
 function AdminBox({ onAuth, busy, label }) {
   const [c, setC] = useState({ username: '', password: '' });
   return <Group align="flex-end" gap="xs">
@@ -80,7 +101,14 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
       const next = await api(`/api/comandas/${cur.id}`, { method: 'PUT', body: { commandId: commandId(), revision: cur.revision, items: itemsBody(cur.items),
         discount: cur.discount, tipCents: cur.tipCents, tipBarberId: cur.tipBarberId, ...patch, ...(adminAuth ? { adminAuth } : {}) } });
       latest.current = next; onChange(next); setNeedAdmin(null);
-    } catch (e) { if (e.code === 'DISCOUNT_NEEDS_ADMIN') setNeedAdmin({ patch, message: e.message }); else setError(e.message); }
+    } catch (e) {
+      if (e.code === 'DISCOUNT_NEEDS_ADMIN') setNeedAdmin({ patch, message: e.message, byReason: !!e.details?.byReason });
+      else if (e.code === 'REVISION_CONFLICT') {
+        // Outra tela mexeu nesta comanda: traz a versão atual em vez de pedir para "recarregar".
+        try { const fresh = await api(`/api/comandas/${cur.id}`); latest.current = fresh; onChange(fresh); } catch { /* mantém a mensagem abaixo */ }
+        setError('Esta comanda foi alterada em outra tela. Atualizamos para a versão mais recente: confira e refaça a última mudança.');
+      } else setError(e.message);
+    }
     finally { setBusy(false); }
   }); return queue.current; };
 
@@ -88,14 +116,27 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
   const addProduct = id => id && save({ items: [...itemsBody(k.items), { kind: 'product', refId: id, barberId: addSvc.barberId, qty: 1 }] });
   const setItem = (idx, patch) => save({ items: itemsBody(k.items).map((it, i) => i === idx ? { ...it, ...patch } : it) });
   const removeItem = idx => save({ items: itemsBody(k.items).filter((_, i) => i !== idx) });
-  const applyDiscount = () => save({ discount: disc.kind === 'pct' ? { kind: 'pct', value: Math.round((Number(disc.value) || 0) * 100) } : { kind: 'cents', value: toCents(disc.value) ?? 0 } });
-  const applyTip = () => save({ tipCents: toCents(tip.value) ?? 0, tipBarberId: tip.barberId });
+  const applyDiscount = () => save(discPatch());
+  const tipBarber = () => tip.barberId ?? k.items.find(i => i.barberId)?.barberId ?? barbers[0]?.id ?? null;
+  const applyTip = () => save({ tipCents: toCents(tip.value) ?? 0, tipBarberId: tipBarber() });
+  // Gorjeta ou desconto digitados e não aplicados entram sozinhos ao clicar em Receber (piloto: a gorjeta se perdia).
+  const discPatch = () => ({ discount: disc.kind === 'pct' ? { kind: 'pct', value: Math.round((Number(disc.value) || 0) * 100) } : { kind: 'cents', value: toCents(disc.value) ?? 0 } });
+  async function receive() {
+    const patch = {};
+    const d = discPatch().discount;
+    if (disc.value !== '' && (d.kind !== k.discount.kind || d.value !== k.discount.value)) Object.assign(patch, { discount: d });
+    if ((toCents(tip.value) ?? 0) !== k.tipCents || (k.tipCents > 0 && tipBarber() !== k.tipBarberId)) Object.assign(patch, { tipCents: toCents(tip.value) ?? 0, tipBarberId: tipBarber() });
+    if (Object.keys(patch).length) { await save(patch); if (latest.current.revision === k.revision) return; }
+    setPay(true);
+  }
+  const pickClient = c => save(c.id ? { clientId: c.id } : { clientName: c.name });
   const barberName = id => barbers.find(b => b.id === id)?.name ?? '—';
 
   return <Paper withBorder p="lg">
     <Group justify="space-between" mb="md">
       <div><Group gap="xs"><Title order={3}>Comanda nº {k.number}</Title><Badge variant="light" color={STATUS[k.status][1]}>{STATUS[k.status][0]}</Badge>{busy && <Text size="xs" c="dimmed">salvando…</Text>}</Group>
-        <Text c="dimmed">{k.clientName} · aberta {fmtDateTime(k.openedAt)}{k.closedAt && ` · fechada ${fmtDateTime(k.closedAt)} por ${k.closedBy}`}</Text></div>
+        <Text c="dimmed">{k.clientName} · aberta {fmtDateTime(k.openedAt)}{k.closedAt && ` · fechada ${fmtDateTime(k.closedAt)} por ${k.closedBy}`}</Text>
+        {editable && <ClientPicker k={k} onPick={pickClient} />}</div>
       {editable && <Button variant="subtle" color="red" leftSection={<XCircle size={16} />} onClick={() => setCancel({ reason: '' })}>Cancelar comanda</Button>}
       {k.status === 'closed' && <Button id="cmd-refund" variant="light" color="red" leftSection={<Undo2 size={16} />} onClick={() => setRefund({ reason: '' })}>Estornar</Button>}
     </Group>
@@ -133,7 +174,8 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
               : <MoneyInput id="cmd-disc" label="Desconto" w={130} value={disc.value} onChange={v => setDisc({ ...disc, value: v })} />}
             <Button id="cmd-disc-ok" variant="default" size="sm" onClick={applyDiscount}>Aplicar</Button>
           </Group>
-          {needAdmin && <Alert color="orange" variant="light" title="Precisa do administrador">{needAdmin.message}
+          {needAdmin && <Alert color="orange" variant="light" title={needAdmin.byReason ? 'Desconto acima do limite' : 'Precisa do administrador'}>{needAdmin.message}
+            {needAdmin.byReason && <ReasonBox busy={busy} label="Liberar desconto" onOk={r => save({ ...needAdmin.patch, approvalReason: r })} />}
             <AdminBox busy={busy} label="Autorizar desconto" onAuth={c => save(needAdmin.patch, c)} /></Alert>}
           <Group align="flex-end" gap="xs" wrap="nowrap">
             <MoneyInput id="cmd-tip" label="Gorjeta" w={110} value={tip.value} onChange={v => setTip({ ...tip, value: v })} />
@@ -154,7 +196,7 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
         {k.tipCents > 0 && <Group justify="space-between"><Text>Gorjeta ({barberName(k.tipBarberId)})</Text><Text className="mono">{brl(k.tipCents)}</Text></Group>}
         <Divider my="xs" />
         <Group justify="space-between"><Text size="xl" fw={800}>A pagar</Text><Text size="xl" fw={800} className="mono">{brl(k.dueCents)}</Text></Group>
-        {editable && <Button id="cmd-pay" fullWidth size="md" mt="md" leftSection={<Banknote size={20} />} disabled={!k.items.length || busy} onClick={() => setPay(true)}>Receber</Button>}
+        {editable && <Button id="cmd-pay" fullWidth size="md" mt="md" leftSection={<Banknote size={20} />} disabled={!k.items.length || busy} onClick={receive}>Receber</Button>}
         {editable && !cashOpen && <Text size="xs" c="orange.8" mt={6}>O caixa está fechado. <UnstyledButton c="artisys" fz="xs" onClick={() => go('caixa')}>Abrir caixa</UnstyledButton></Text>}
       </Paper>
     </SimpleGrid>

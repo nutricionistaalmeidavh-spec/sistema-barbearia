@@ -140,3 +140,22 @@ function PayoutDoc({ id, go }) {
     </Paper>
   </Stack>;
 }
+
+/** Barbeiro: o que ele tem a receber no próximo acerto e os últimos acertos pagos. */
+export function MinhasComissoes() {
+  const [s, setS] = useState(null), [err, setErr] = useState('');
+  useEffect(() => { api('/api/me/commissions').then(setS).catch(e => setErr(e.message)); }, []);
+  return <Stack>
+    <PageHeader title="Minhas comissões" text="O que você já ganhou desde o último acerto: comissões dos serviços e produtos, gorjetas e vales. Quem fecha o acerto é o dono." />
+    {err && <Alert color="orange" variant="light">{err}</Alert>}
+    {s && <Paper withBorder p="md">
+      <Text size="sm" c="dimmed" mb="sm">{s.from ? `Desde ${br(s.from)} até hoje` : 'Nada pendente desde o último acerto.'}</Text>
+      <Statement s={s} />
+    </Paper>}
+    {s?.payouts?.length > 0 && <Paper withBorder p="md">
+      <Title order={5} mb="xs">Últimos acertos pagos</Title>
+      <Table verticalSpacing={4} fz="sm"><Table.Tbody>{s.payouts.map(p => <Table.Tr key={p.id}><Table.Td>Acerto nº {p.number}</Table.Td><Table.Td>{br(p.from)} a {br(p.to)}</Table.Td>
+        <Table.Td ta="right" className="mono" fw={600}>{brl(p.netCents)}</Table.Td></Table.Tr>)}</Table.Tbody></Table>
+    </Paper>}
+  </Stack>;
+}

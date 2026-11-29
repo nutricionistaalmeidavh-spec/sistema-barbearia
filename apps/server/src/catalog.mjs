@@ -18,7 +18,7 @@ const wrap = fn => { try { return fn(); } catch (e) { if (e instanceof RangeErro
 /* ---------- Barbeiros ---------- */
 const barberView = (r, schedule, services) => ({
   id: r.id, name: r.name, phone: r.phone_e164 ? normalizePhoneBR(r.phone_e164)?.display ?? r.phone_e164 : '', color: r.color,
-  commissionBp: r.commission_bp, active: r.active === 1, sortOrder: r.sort_order, revision: r.revision,
+  commissionBp: r.commission_bp, active: r.active === 1, operatorId: r.operator_id ?? null, sortOrder: r.sort_order, revision: r.revision,
   schedule: schedule.map(s => ({ weekday: s.weekday, start: s.start_min, end: s.end_min })),
   services: services.map(s => ({ serviceId: s.service_id, enabled: s.enabled === 1, priceCents: s.price_cents, durationMin: s.duration_min, commissionBp: s.commission_bp, commissionFixedCents: s.commission_fixed_cents })),
 });
@@ -45,14 +45,29 @@ function barberFields(b, cur = {}) {
     commission_bp: b.commissionBp === undefined ? (cur.commission_bp ?? null) : optionalBp(b.commissionBp, 'Comissão padrão'),
     sort_order: b.sortOrder === undefined ? (cur.sort_order ?? 0) : requireInt(b.sortOrder, 'Ordem', 0, 999),
     active: b.active === undefined ? (cur.active ?? 1) : bool(b.active, 'Ativo'),
+    operator_id: b.operatorId === undefined ? (cur.operator_id ?? null) : (b.operatorId || null),
   };
+}
+function checkOperatorLink(db, operatorId, barberId) {
+  if (!operatorId) return;
+  const op = db.prepare('SELECT role FROM operator_account WHERE id=?').get(operatorId);
+  if (!op || op.role !== 'barber') bad('O usuário ligado precisa ter o perfil Barbeiro');
+  if (db.prepare('SELECT 1 FROM barber WHERE operator_id=? AND id<>?').get(operatorId, barberId ?? '')) bad('Este usuário já está ligado a outro barbeiro');
+}
+
+/** Barbeiro do usuário logado: pelo vínculo do cadastro ou, sem vínculo, pelo mesmo nome. */
+export function barberForOperator(db, user) {
+  if (user?.role !== 'barber') return null;
+  return db.prepare('SELECT id, name FROM barber WHERE operator_id=?').get(user.id)
+    ?? db.prepare('SELECT id, name FROM barber WHERE operator_id IS NULL AND active=1 AND lower(trim(name))=lower(trim(?))').get(user.displayName) ?? null;
 }
 
 export function createBarber(db, actor, body) {
   const f = barberFields(body ?? {});
   const id = randomUUID(), t = now();
-  db.prepare('INSERT INTO barber(id,name,phone_e164,color,commission_bp,active,sort_order,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)')
-    .run(id, f.name, f.phone_e164, f.color, f.commission_bp, f.active, f.sort_order, t, t);
+  checkOperatorLink(db, f.operator_id, id);
+  db.prepare('INSERT INTO barber(id,name,phone_e164,color,commission_bp,active,sort_order,operator_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .run(id, f.name, f.phone_e164, f.color, f.commission_bp, f.active, f.sort_order, f.operator_id, t, t);
   if (Array.isArray(body?.schedule)) writeSchedule(db, id, body.schedule);
   audit(db, id, 'BARBER_CREATED', { name: f.name }, actor.id);
   return listBarbers(db, { includeInactive: true }).find(b => b.id === id);
@@ -62,8 +77,9 @@ export function updateBarber(db, actor, id, body) {
   const cur = getBarber(db, id);
   checkRevision(cur, body?.revision);
   const f = barberFields(body, cur);
-  db.prepare('UPDATE barber SET name=?,phone_e164=?,color=?,commission_bp=?,active=?,sort_order=?,revision=revision+1,updated_at=? WHERE id=?')
-    .run(f.name, f.phone_e164, f.color, f.commission_bp, f.active, f.sort_order, now(), id);
+  checkOperatorLink(db, f.operator_id, id);
+  db.prepare('UPDATE barber SET name=?,phone_e164=?,color=?,commission_bp=?,active=?,sort_order=?,operator_id=?,revision=revision+1,updated_at=? WHERE id=?')
+    .run(f.name, f.phone_e164, f.color, f.commission_bp, f.active, f.sort_order, f.operator_id, now(), id);
   if (Array.isArray(body.schedule)) writeSchedule(db, id, body.schedule);
   if (Array.isArray(body.services)) writeBarberServices(db, id, body.services);
   const changed = Object.keys(f).filter(k => f[k] !== cur[k]);

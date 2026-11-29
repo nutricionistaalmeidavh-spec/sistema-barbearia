@@ -92,6 +92,10 @@ export function dashboard(db, { day = localDay(clockNow()), role }) {
   if (role === 'admin') {
     out.pendingCommissionCents = db.prepare(`SELECT COALESCE(SUM(i.commission_cents),0) AS n FROM comanda_item i JOIN comanda c ON c.id=i.comanda_id WHERE i.payout_id IS NULL AND c.status='closed'`).get().n;
     out.month = report(db, { from: day.slice(0, 8) + '01', to: day }).totals;
+    // Desconto acima do limite e encaixe liberados com motivo, sem a senha do dono.
+    out.approvals = db.prepare(`SELECT l.id, l.action, l.payload_json, l.created_at, o.display_name AS by FROM audit_log l LEFT JOIN operator_account o ON o.id=l.actor_id
+      WHERE l.action IN ('DISCOUNT_BY_REASON','OVERBOOK_BY_REASON') ORDER BY l.created_at DESC LIMIT 8`).all()
+      .map(r => ({ id: r.id, kind: r.action === 'DISCOUNT_BY_REASON' ? 'discount' : 'overbook', at: r.created_at, by: r.by, ...JSON.parse(r.payload_json) }));
   }
   return out;
 }

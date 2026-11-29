@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Paper, Text, Table, Badge, Button, Group, Stack, Modal, TextInput, Switch, Alert, ScrollArea, SimpleGrid, Tabs, ColorInput, Checkbox, Select, ActionIcon, Title, NumberInput, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { Plus, CalendarOff, Trash2, Clock, Phone, Scissors } from 'lucide-react';
+import { DateField, TimeField } from '../kit/datetime.jsx';
 import { api, commandId } from '../api.js';
 import { WEEKDAYS, hhmmToMin, minToHHMM, weeklyMinutes, DEFAULT_WEEK } from '../../../../packages/domain/src/schedule.mjs';
 import { MoneyInput, PercentInput, PageHeader, ActiveBadge, brl, pct, toCents, toBp, fromCents, fromBp } from '../kit/fields.jsx';
@@ -27,46 +28,50 @@ function weekSummary(schedule) {
 
 function TimeRange({ value, onChange, disabled, id }) {
   return <Group gap={6} wrap="nowrap">
-    <TextInput id={id && id + '-s'} type="time" step={300} value={value[0]} onChange={e => onChange([e.currentTarget.value, value[1]])} disabled={disabled} w={110} aria-label="Início" />
+    <TimeField id={id && id + '-s'} value={value[0]} onChange={v => onChange([v, value[1]])} disabled={disabled} w={110} aria-label="Início" />
     <Text size="sm" c="dimmed">às</Text>
-    <TextInput id={id && id + '-e'} type="time" step={300} value={value[1]} onChange={e => onChange([value[0], e.currentTarget.value])} disabled={disabled} w={110} aria-label="Fim" />
+    <TimeField id={id && id + '-e'} value={value[1]} onChange={v => onChange([value[0], v])} disabled={disabled} w={110} aria-label="Fim" />
   </Group>;
 }
 
-const EMPTY = { name: '', phone: '', color: '#0b6cff', commission: '', active: true };
+const EMPTY = { name: '', phone: '', color: '#0b6cff', commission: '', active: true, operatorId: '' };
 
 export function Barbers({ canEdit, canTimeOff, shopCommissionBp }) {
   const [rows, setRows] = useState(null), [services, setServices] = useState([]), [timeOff, setTimeOff] = useState([]);
   const [edit, setEdit] = useState(null), [tab, setTab] = useState('dados');
   const [f, setF] = useState(EMPTY), [days, setDays] = useState(toDays(DEFAULT_WEEK)), [svc, setSvc] = useState({});
-  const [off, setOff] = useState(null);
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [off, setOff] = useState(null), [noWeekOk, setNoWeekOk] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [operators, setOperators] = useState([]);
   const today = new Date().toISOString().slice(0, 10);
   const load = () => Promise.all([
     api('/api/barbers?inactive=1').then(setRows),
     api('/api/services').then(setServices),
     api(`/api/time-off?from=${today}T00:00`).then(setTimeOff),
+    canEdit ? api('/api/operators').then(r => setOperators(r.filter(o => o.role === 'barber' && o.enabled))).catch(() => {}) : null,
   ]).catch(e => setError(e.message));
   useEffect(() => { load(); }, []);
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const byId = useMemo(() => Object.fromEntries((rows ?? []).map(b => [b.id, b])), [rows]);
 
   function open(row) {
-    setError(''); setTab('dados'); setEdit(row ?? 'new');
-    setF(row ? { name: row.name, phone: row.phone, color: row.color, commission: fromBp(row.commissionBp), active: row.active } : EMPTY);
+    setError(''); setTab('dados'); setEdit(row ?? 'new'); setNoWeekOk(false);
+    setF(row ? { name: row.name, phone: row.phone, color: row.color, commission: fromBp(row.commissionBp), active: row.active, operatorId: row.operatorId ?? '' } : EMPTY);
     setDays(toDays(row ? row.schedule : DEFAULT_WEEK));
     setSvc(Object.fromEntries((row?.services ?? []).map(s => [s.serviceId, { enabled: s.enabled, price: fromCents(s.priceCents), duration: s.durationMin ?? '', commission: fromBp(s.commissionBp) }])));
   }
-  const setDay = (d, patch) => setDays(x => x.map((v, i) => i === d ? { ...v, ...patch } : v));
+  const setDay = (d, patch) => { setNoWeekOk(false); setDays(x => x.map((v, i) => i === d ? { ...v, ...patch } : v)); };
+  // Repete o horário de um dia nos outros dias marcados ("terça a sábado, 9h às 19h, almoço 12h às 13h" de uma vez).
+  const copyDay = d => setDays(x => x.map(v => v.on ? { ...v, a: [...x[d].a], b: x[d].b ? [...x[d].b] : null } : v));
   const setService = (id, patch) => setSvc(x => ({ ...x, [id]: { enabled: true, price: '', duration: '', commission: '', ...x[id], ...patch } }));
 
   async function save(e) {
     e.preventDefault(); if (busy) return;
+    if (f.active && fromDays(days).length === 0 && !noWeekOk) { setTab('jornada'); setNoWeekOk(true); setError('Sem jornada o barbeiro nunca aparece livre na agenda. Marque os dias em que ele trabalha, ou clique em Salvar de novo para salvar assim mesmo.'); return; }
     setBusy(true); setError('');
     // Só vão para o banco os serviços com alguma exceção; sem linha, o barbeiro faz o serviço com o preço da tabela.
     const overrides = Object.entries(svc).map(([serviceId, s]) => ({ serviceId, enabled: s.enabled !== false, priceCents: toCents(s.price), durationMin: s.duration === '' ? null : Number(s.duration), commissionBp: toBp(s.commission) }))
       .filter(s => !s.enabled || s.priceCents !== null || s.durationMin !== null || s.commissionBp !== null);
-    const body = { commandId: commandId(), name: f.name, phone: f.phone, color: f.color, commissionBp: toBp(f.commission), active: f.active, schedule: fromDays(days) };
+    const body = { commandId: commandId(), name: f.name, phone: f.phone, color: f.color, commissionBp: toBp(f.commission), active: f.active, schedule: fromDays(days), operatorId: f.operatorId || null };
     try {
       if (edit === 'new') {
         const made = await api('/api/barbers', { method: 'POST', body });
@@ -107,7 +112,7 @@ export function Barbers({ canEdit, canTimeOff, shopCommissionBp }) {
         <Group justify="space-between" wrap="nowrap"><Text fw={600} size="lg">{b.name}<ActiveBadge active={b.active} /></Text>
           <Badge variant="light" color="gray">{b.commissionBp === null ? 'comissão padrão' : `comissão ${pct(b.commissionBp)}`}</Badge></Group>
         {b.phone && <Text size="sm" c="dimmed"><Phone size={13} style={{ verticalAlign: -2 }} /> {b.phone}</Text>}
-        <Text size="sm" mt={6}><Clock size={13} style={{ verticalAlign: -2 }} /> {weekSummary(b.schedule)}</Text>
+        <Text size="sm" mt={6} c={b.active && !b.schedule.length ? 'red.7' : undefined}><Clock size={13} style={{ verticalAlign: -2 }} /> {weekSummary(b.schedule)}{b.active && !b.schedule.length ? ': não aparece livre na agenda' : ''}</Text>
         {b.services.length > 0 && <Text size="xs" c="dimmed" mt={4}>{b.services.filter(s => s.enabled).length} serviço(s) com preço ou comissão própria · {b.services.filter(s => !s.enabled).length} que não faz</Text>}
       </Paper>)}
     </SimpleGrid>
@@ -138,6 +143,8 @@ export function Barbers({ canEdit, canTimeOff, shopCommissionBp }) {
             <ColorInput id="brb-color" label="Cor na agenda" format="hex" swatches={SWATCHES} swatchesPerRow={9} value={f.color} onChange={v => set('color', v)} />
             <PercentInput id="brb-comm" label="Comissão padrão do barbeiro" placeholder={pct(shopCommissionBp)} description="Vazio = padrão da barbearia" value={f.commission} onChange={v => set('commission', v)} />
           </Group>
+          <Select id="brb-user" label="Usuário do barbeiro no sistema" description="Para ele ver a própria agenda e as comissões. Crie em Usuários, com o perfil Barbeiro." placeholder={operators.length ? 'Nenhum' : 'Nenhum usuário com perfil Barbeiro'} clearable
+            data={operators.map(o => ({ value: o.id, label: `${o.displayName} (${o.username})` }))} value={f.operatorId || null} onChange={v => set('operatorId', v ?? '')} disabled={!operators.length} />
           {edit !== 'new' && <Switch label="Ativo (aparece na agenda)" checked={f.active} onChange={e => set('active', e.currentTarget.checked)} />}
         </Stack></Tabs.Panel>
         <Tabs.Panel value="jornada"><Stack gap="xs">
@@ -148,6 +155,7 @@ export function Barbers({ canEdit, canTimeOff, shopCommissionBp }) {
               <Button size="compact-xs" variant="subtle" color="gray" onClick={() => setDay(d, { b: null })} disabled={!days[d].on}>tirar</Button></>
               : <Button size="compact-xs" variant="subtle" onClick={() => setDay(d, { b: ['13:00', '19:00'] })} disabled={!days[d].on}>+ período</Button>}
           </Group>)}
+          {(() => { const first = ORDER.find(d => days[d].on); return first !== undefined && ORDER.filter(d => days[d].on).length > 1 && <Group><Button id="day-copy" size="xs" variant="light" onClick={() => copyDay(first)}>Usar o horário de {WEEKDAYS[first].toLowerCase()} nos outros dias marcados</Button></Group>; })()}
           <Text size="sm" c="dimmed" mt="xs">Total: {hours(weeklyMinutes(fromDays(days).filter(i => i.start !== null && i.end !== null && i.end > i.start)))} por semana. O intervalo entre períodos é o almoço.</Text>
         </Stack></Tabs.Panel>
         <Tabs.Panel value="servicos"><ScrollArea h={380}>
@@ -173,7 +181,7 @@ export function Barbers({ canEdit, canTimeOff, shopCommissionBp }) {
     <Modal opened={!!off} onClose={() => setOff(null)} title="Novo bloqueio" centered>
       {off && <Stack component="form" onSubmit={saveOff}>
         <Select id="off-who" label="Quem" data={[{ value: '', label: 'Barbearia toda (fechada)' }, ...(rows ?? []).filter(b => b.active).map(b => ({ value: b.id, label: b.name }))]} value={off.barberId} onChange={v => setOff({ ...off, barberId: v ?? '' })} allowDeselect={false} />
-        <TextInput id="off-date" type="date" label="Dia" value={off.date} onChange={e => setOff({ ...off, date: e.currentTarget.value })} required />
+        <DateField id="off-date" label="Dia" value={off.date} onChange={v => setOff({ ...off, date: v })} required />
         <Switch id="off-allday" label="Dia inteiro" checked={off.allDay} onChange={e => setOff({ ...off, allDay: e.currentTarget.checked })} />
         {!off.allDay && <TimeRange value={[off.start, off.end]} onChange={([start, end]) => setOff({ ...off, start, end })} />}
         <TextInput id="off-reason" label="Motivo" placeholder="Feriado, consulta médica…" value={off.reason} onChange={e => setOff({ ...off, reason: e.currentTarget.value })} required maxLength={120} />

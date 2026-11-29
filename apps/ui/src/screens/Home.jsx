@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Paper, Title, Text, Stack, Group, Badge, Alert, Button, SimpleGrid, List, Anchor, Progress, Avatar } from '@mantine/core';
-import { CalendarDays, Package, Banknote, Percent, Wallet, Receipt, Users2, CalendarRange, TrendingUp, ArrowRight, Scissors, PackageCheck, CalendarCheck } from 'lucide-react';
+import { Paper, Title, Text, Stack, Group, Badge, Alert, Button, SimpleGrid, List, Anchor, Progress, Avatar, ColorSwatch } from '@mantine/core';
+import { CalendarDays, Package, Banknote, Percent, Wallet, Receipt, Users2, CalendarRange, TrendingUp, ArrowRight, Scissors, PackageCheck, CalendarCheck, ShieldAlert } from 'lucide-react';
 import { api, fmtDateTime } from '../api.js';
 import { brl } from '../kit/fields.jsx';
 import { Kpi, Empty } from '../kit/ui.jsx';
@@ -18,6 +18,17 @@ export function Home({ user, settings, backup, go, can }) {
       {backup.lastBackupAt ? `Último: ${fmtDateTime(backup.lastBackupAt)}.` : 'Nenhum backup ainda.'} <Button size="xs" variant="subtle" onClick={() => go('backup')}>Fazer agora</Button>
     </Alert>}
 
+    {user.role === 'barber' && <BarberHome user={user} go={go} />}
+    {d && can('cash:operate') && !d.cash.open && <Alert color="orange" variant="filled" icon={<Banknote size={20} />} title="O caixa ainda está fechado">
+      <Group justify="space-between">Abra o caixa antes do primeiro atendimento para poder receber dos clientes.
+        <Button id="home-open-cash" size="xs" variant="white" color="orange" onClick={() => go('caixa')}>Abrir o caixa agora</Button></Group></Alert>}
+    {d?.approvals?.length > 0 && <Paper withBorder p="md">
+      <Group gap={6} mb="xs"><ShieldAlert size={18} /><Title order={5}>Liberado sem a sua senha</Title></Group>
+      <Stack gap={4}>{d.approvals.map(a => <Group key={a.id} justify="space-between" wrap="nowrap">
+        <Text size="sm" style={{ minWidth: 0 }} truncate><b>{a.kind === 'discount' ? `Desconto de ${Number(a.pct).toLocaleString('pt-BR')}%` : `Encaixe ${a.date?.split('-').reverse().join('/')} ${a.start}`}</b> · {a.by}: “{a.reason}”</Text>
+        <Text size="xs" c="dimmed" style={{ flex: 'none' }}>{fmtDateTime(a.at)}</Text></Group>)}</Stack>
+      <Text size="xs" c="dimmed" mt="xs">Para voltar a exigir a senha, mude em Configurações.</Text>
+    </Paper>}
     {d && <>
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Kpi label="Faturamento hoje" cents={d.sales.revenueCents} icon={Wallet} tone="green" hint={`${d.sales.comandas} comandas${d.sales.tipsCents ? ` · gorjetas ${brl(d.sales.tipsCents)}` : ''}`} />
@@ -80,4 +91,35 @@ export function Home({ user, settings, backup, go, can }) {
       </List>
     </Paper>}
   </Stack>;
+}
+
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/** Início do barbeiro: os atendimentos dele hoje e quanto tem a receber. */
+function BarberHome({ user, go }) {
+  const [appts, setAppts] = useState(null), [com, setCom] = useState(null), [err, setErr] = useState('');
+  useEffect(() => {
+    api(`/api/agenda?date=${todayStr()}`).then(r => setAppts(r.appointments.filter(a => a.barberId === user.barberId && a.status !== 'cancelled'))).catch(() => setAppts([]));
+    api('/api/me/commissions').then(setCom).catch(e => setErr(e.message));
+  }, []);
+  if (!user.barberId) return <Alert color="orange" variant="light" title="Seu usuário ainda não está ligado a um barbeiro">Peça ao dono para escolher o seu usuário no seu cadastro, em Barbeiros. Enquanto isso, você vê a agenda de todos.
+    <Group mt="xs"><Button size="xs" leftSection={<CalendarDays size={14} />} onClick={() => go('agenda')}>Abrir a agenda</Button></Group></Alert>;
+  return <SimpleGrid cols={{ base: 1, md: 2 }}>
+    <Paper withBorder p="md">
+      <Group gap={6} mb="xs"><CalendarDays size={18} /><Title order={5}>Seus atendimentos de hoje</Title></Group>
+      {appts === null ? null : appts.length ? <Stack gap={6}>{appts.map(a => <Group key={a.id} justify="space-between" wrap="nowrap">
+        <Group gap={8} wrap="nowrap" style={{ minWidth: 0 }}><Text fw={700} className="mono">{a.start}</Text><div style={{ minWidth: 0 }}><Text size="sm" fw={500} truncate>{a.clientName}</Text><Text size="xs" c="dimmed" truncate>{a.items.map(i => i.name).join(' + ')}</Text></div></Group>
+        <Badge size="xs" variant="light" color={STATUS[a.status]?.[1] ?? 'gray'} style={{ flex: 'none' }}>{a.statusLabel}</Badge></Group>)}</Stack>
+        : <Text size="sm" c="dimmed">Nenhum atendimento marcado para você hoje.</Text>}
+      <Button variant="subtle" size="xs" mt="xs" onClick={() => go('agenda')}>Abrir a agenda</Button>
+    </Paper>
+    <Paper withBorder p="md">
+      <Group gap={6} mb="xs"><Percent size={18} /><Title order={5}>A receber no próximo acerto</Title></Group>
+      {err ? <Text size="sm" c="red">{err}</Text> : com && <>
+        <Text fw={800} size="xl" className="mono">{brl(com.totals.netCents)}</Text>
+        <Text size="xs" c="dimmed">comissões {brl(com.totals.commissionCents)} · gorjetas {brl(com.totals.tipsCents)}{com.totals.ledgerCents ? ` · vales e ajustes ${brl(com.totals.ledgerCents)}` : ''}</Text>
+      </>}
+      <Button id="home-my-commissions" variant="subtle" size="xs" mt="xs" onClick={() => go('minhas-comissoes')}>Ver o extrato</Button>
+    </Paper>
+  </SimpleGrid>;
 }

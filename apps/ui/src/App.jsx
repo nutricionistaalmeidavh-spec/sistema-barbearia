@@ -18,7 +18,7 @@ import { Agenda } from './screens/Agenda.jsx';
 import { Comandas } from './screens/Comandas.jsx';
 import { Caixa } from './screens/Caixa.jsx';
 import { Estoque } from './screens/Estoque.jsx';
-import { Comissoes } from './screens/Comissoes.jsx';
+import { Comissoes, MinhasComissoes } from './screens/Comissoes.jsx';
 import { Relatorios } from './screens/Relatorios.jsx';
 import { Sobre, useUpdate } from './screens/Sobre.jsx';
 
@@ -30,6 +30,7 @@ const NAV = [
   { id: 'caixa', label: 'Caixa', icon: Banknote, perm: 'cash:operate', group: 'Dia a dia' },
   { id: 'estoque', label: 'Estoque', icon: Boxes, perm: 'stock:read', group: 'Gestão' },
   { id: 'comissoes', label: 'Comissões', icon: Percent, perm: 'commission:manage', group: 'Gestão' },
+  { id: 'minhas-comissoes', label: 'Minhas comissões', icon: Percent, perm: 'commission:own', group: 'Dia a dia' },
   { id: 'relatorios', label: 'Relatórios', icon: ChartColumn, perm: 'reports:read', group: 'Gestão' },
   { id: 'clients', label: 'Clientes', icon: Contact, perm: 'clients:read', group: 'Cadastros' },
   { id: 'barbers', label: 'Barbeiros', icon: Scissors, perm: 'catalog:read', group: 'Cadastros' },
@@ -92,11 +93,12 @@ export default function App() {
       {license?.mode === 'trial' && license.daysLeft <= 5 && current !== 'sobre' && <Alert color="artisys" variant="light" mb="md">Faltam {license.daysLeft} dia(s) do período de teste. <Button size="xs" variant="subtle" onClick={() => go('sobre')}>Ativar a licença</Button></Alert>}
       {update?.status === 'ready' && current !== 'sobre' && <Alert id="up-banner" color="teal" variant="light" mb="md" title={`Versão ${update.version} pronta`}>Instala sozinha ao fechar o sistema. <Button size="xs" variant="subtle" onClick={() => window.nexusDesktop.installUpdate()}>Reiniciar e atualizar agora</Button></Alert>}
       {current === 'home' && <Home user={u} settings={settings} backup={backup} go={go} can={can} />}
-      {current === 'agenda' && <Agenda settings={settings} isAdmin={u.role === 'admin'} canWrite={can('agenda:write')} canComanda={can('comanda:write')} go={go} />}
+      {current === 'agenda' && <Agenda settings={settings} isAdmin={u.role === 'admin'} canWrite={can('agenda:write')} canComanda={can('comanda:write')} myBarberId={u.barberId} go={go} />}
       {current === 'comandas' && <Comandas me={u} selectedId={subOf(page)} go={go} />}
       {current === 'caixa' && <Caixa canHistory={can('cash:history')} />}
       {current === 'estoque' && <Estoque canEdit={can('stock:write')} />}
       {current === 'comissoes' && <Comissoes payoutId={subOf(page)} go={go} />}
+      {current === 'minhas-comissoes' && <MinhasComissoes />}
       {current === 'relatorios' && <Relatorios />}
       {current === 'clients' && <Clients />}
       {current === 'barbers' && <Barbers canEdit={can('catalog:write')} canTimeOff={can('timeoff:write')} shopCommissionBp={settings?.defaultCommissionBp} />}

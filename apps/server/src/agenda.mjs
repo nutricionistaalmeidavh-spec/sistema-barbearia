@@ -20,7 +20,7 @@ const requireDate = (v, label = 'Data') => {
   if (dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) bad(`${label} inválida`);
   return v;
 };
-const settings = db => db.prepare("SELECT slot_minutes, buffer_minutes, no_show_warn FROM shop_settings WHERE id='local'").get();
+const settings = db => db.prepare("SELECT slot_minutes, buffer_minutes, no_show_warn, approval_mode FROM shop_settings WHERE id='local'").get();
 
 /* ---------- Leitura ---------- */
 function itemsOf(db, id) {
@@ -112,9 +112,14 @@ function guardSlot(db, { barberId, date, start, end, exceptId, body, actor, auth
   if (overlap.length) {
     if (actor.role === 'admin' && body.overbook === true) approver = actor;
     else if (body.overbook === true && body.adminAuth) approver = authorizeAdmin(body.adminAuth);
-    else {
+    else if (body.overbook === true && s.approval_mode === 'reason' && typeof body.approvalReason === 'string' && body.approvalReason.trim()) {
+      // Sem o dono por perto: encaixe com motivo; fica na auditoria e no Início do dono.
+      const reason = body.approvalReason.trim().slice(0, 200);
+      audit(db, barberId, 'OVERBOOK_BY_REASON', { date, start: minToHHMM(start), reason }, actor.id);
+      approver = { username: `${actor.username} (motivo: ${reason})` };
+    } else {
       const suggestions = nextFree(db, { barberId, date, duration: end - start, from: start }).slice(0, 4);
-      throw new HttpError(409, 'SLOT_TAKEN', overlap[0].message + '. Escolha outro horário ou peça encaixe ao administrador.', { problems, suggestions });
+      throw new HttpError(409, 'SLOT_TAKEN', overlap[0].message + `. Escolha outro horário ou ${s.approval_mode === 'reason' ? 'faça o encaixe com um motivo' : 'peça encaixe ao administrador'}.`, { problems, suggestions, byReason: s.approval_mode === 'reason' });
     }
   }
   if (outside.length && body.outsideHoursOk !== true)

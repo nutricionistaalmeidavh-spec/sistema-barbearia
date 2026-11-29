@@ -12,7 +12,7 @@ import { reverseOnRefund } from './commissions.mjs';
 import { dayBounds } from './clock.mjs';
 
 import { clockIso as iso } from './clock.mjs';
-const shop = db => db.prepare("SELECT max_discount_pct, default_commission_bp FROM shop_settings WHERE id='local'").get();
+const shop = db => db.prepare("SELECT max_discount_pct, default_commission_bp, approval_mode FROM shop_settings WHERE id='local'").get();
 const wrap = fn => { try { return fn(); } catch (e) { if (e instanceof RangeError) bad(e.message); throw e; } };
 
 function view(db, r) {
@@ -75,7 +75,14 @@ function authorizeDiscount(db, actor, totals, body, authorizeAdmin, current) {
   if (actor.role === 'admin') return actor.username;
   if (body.adminAuth) return authorizeAdmin(body.adminAuth).username;
   if (current && current.discount_authorized_by && current.discount_cents >= totals.discountCents) return current.discount_authorized_by;
-  throw new HttpError(403, 'DISCOUNT_NEEDS_ADMIN', `Desconto de ${totals.discountPct.toLocaleString('pt-BR')}% passa do limite de ${max}%. Peça a senha do administrador.`, { maxPct: max });
+  const byReason = shop(db).approval_mode === 'reason';
+  const reason = typeof body.approvalReason === 'string' ? body.approvalReason.trim().slice(0, 200) : '';
+  if (byReason && reason) {
+    // Sem o dono por perto: libera com motivo; fica na auditoria e no Início do dono.
+    audit(db, current?.id ?? 'comanda', 'DISCOUNT_BY_REASON', { pct: totals.discountPct, cents: totals.discountCents, maxPct: max, reason }, actor.id);
+    return `${actor.username} (motivo: ${reason})`;
+  }
+  throw new HttpError(403, 'DISCOUNT_NEEDS_ADMIN', `Desconto de ${totals.discountPct.toLocaleString('pt-BR')}% passa do limite de ${max}%. ${byReason ? 'Escreva o motivo ou peça' : 'Peça'} a senha do administrador.`, { maxPct: max, byReason });
 }
 
 /* ---------- Comandos ---------- */

@@ -3,6 +3,7 @@ import { Modal, Stack, Group, Select, MultiSelect, TextInput, Textarea, Button, 
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { AlertTriangle } from 'lucide-react';
+import { DateField, TimeField } from '../kit/datetime.jsx';
 import { api, commandId } from '../api.js';
 import { brl } from '../kit/fields.jsx';
 
@@ -65,8 +66,14 @@ export function AppointmentForm({ initial, onClose, onSaved, barbers, services, 
     if (!f.clientId && !f.clientName.trim()) { setError('Escolha o cliente ou digite o nome'); return; }
     if (!f.start) { setError('Escolha o horário'); return; }
     setBusy(true); setError('');
+    // Cliente novo com celular: cadastra na hora, para dar para confirmar pelo WhatsApp depois.
+    let clientId = f.clientId;
+    if (!clientId && f.phone?.trim()) {
+      try { const c = await api('/api/clients', { method: 'POST', body: { commandId: commandId(), name: f.clientName.trim(), phone: f.phone.trim() } }); clientId = c.id; setF(x => ({ ...x, clientId: c.id, phone: '' })); }
+      catch (err) { setError(err.message); setBusy(false); return; }
+    }
     const body = { barberId: f.barberId, date: f.date, start: f.start, serviceIds: f.serviceIds, notes: f.notes,
-      ...(f.clientId ? { clientId: f.clientId } : { clientName: f.clientName.trim() }), ...(initial.waitlistId ? { waitlistId: initial.waitlistId } : {}) };
+      ...(clientId ? { clientId } : { clientName: f.clientName.trim() }), ...(initial.waitlistId ? { waitlistId: initial.waitlistId } : {}) };
     try {
       const saved = await guard.run(extra => editing
         ? api(`/api/appointments/${editing.id}`, { method: 'PATCH', body: { commandId: commandId(), revision: editing.revision, ...body, ...extra } })
@@ -83,11 +90,12 @@ export function AppointmentForm({ initial, onClose, onSaved, barbers, services, 
         value={f.clientId ?? (f.clientName ? NEW : null)} searchValue={search} onSearchChange={v => setSearch(v.replace(/^Sem cadastro: "(.*)"$/, '$1'))} onChange={pickClient}
         nothingFoundMessage={search ? 'Ninguém encontrado' : 'Digite para buscar'} data-autofocus
         description={!f.clientId && f.clientName ? `Sem cadastro: ${f.clientName}` : client?.last ? `Último atendimento: ${client.last.date.split('-').reverse().join('/')} com ${client.last.barberName}` : ' '} />
+      {!f.clientId && f.clientName && !editing && <TextInput id="ap-phone" label="Celular do cliente novo" description="Opcional. Com ele, o cliente já fica cadastrado e dá para confirmar pelo WhatsApp." placeholder="(31) 99999-0000" value={f.phone ?? ''} onChange={e => set('phone', e.currentTarget.value)} />}
       {warn && <Alert color="orange" variant="light" icon={<AlertTriangle size={18} />} py={6}>{client.name} já faltou {client.noShows} vez(es). Vale confirmar pelo WhatsApp.</Alert>}
       <Group grow align="flex-start">
         <Select id="ap-barber" label="Barbeiro" data={barbers.map(b => ({ value: b.id, label: b.name }))} value={f.barberId} onChange={v => set('barberId', v)} allowDeselect={false} />
-        <TextInput id="ap-date" type="date" label="Dia" value={f.date} onChange={e => set('date', e.currentTarget.value)} required />
-        <TextInput id="ap-start" type="time" step={300} label="Horário" value={f.start} onChange={e => set('start', e.currentTarget.value)} required />
+        <DateField id="ap-date" label="Dia" value={f.date} onChange={v => set('date', v)} required />
+        <TimeField id="ap-start" label="Horário" value={f.start} onChange={v => set('start', v)} required />
       </Group>
       <MultiSelect id="ap-services" label="Serviços" placeholder="Escolha um ou mais" searchable data={offered.map(s => ({ value: s.id, label: s.name }))} value={f.serviceIds} onChange={v => set('serviceIds', v)} required />
       {duration > 0 && <Group gap="xs"><Badge variant="light" size="lg">{duration} min</Badge><Badge variant="light" color="gray" size="lg">{brl(total)}</Badge>
