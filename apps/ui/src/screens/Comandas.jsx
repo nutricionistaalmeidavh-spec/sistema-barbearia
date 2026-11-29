@@ -25,7 +25,7 @@ export function Comandas({ me, selectedId, go }) {
   const replace = k => setList(l => l.map(x => x.id === k.id ? k : x));
 
   return <Stack gap="md">
-    <PageHeader title="Comandas" text="Tudo o que o cliente consumiu: serviços, produtos, desconto, gorjeta e pagamento.">
+    <PageHeader icon={ReceiptText} title="Comandas" text="Tudo o que o cliente consumiu: serviços, produtos, desconto, gorjeta e pagamento.">
       {cash === null && <Button variant="light" color="orange" onClick={() => go('caixa')}>Caixa fechado: abrir</Button>}
       <Button id="cmd-new" leftSection={<Plus size={18} />} onClick={create}>Nova comanda</Button>
     </PageHeader>
@@ -39,7 +39,7 @@ export function Comandas({ me, selectedId, go }) {
       </Stack>
       <div style={{ flex: 1, minWidth: 0 }}>
         {selected ? <Editor key={selected.id} k={selected} me={me} barbers={barbers} services={services} products={products} cashOpen={!!cash} onChange={k => { replace(k); if (k.status !== 'open') load(); }} go={go} />
-          : <Paper withBorder p="xl"><Stack align="center" gap="xs"><ReceiptText size={40} color="#94a3b8" /><Text c="dimmed">Escolha uma comanda ao lado ou abra uma nova.</Text></Stack></Paper>}
+          : <Paper withBorder p="xl"><Stack align="center" gap="xs"><span className="empty-icon"><ReceiptText size={22} /></span><Text c="dimmed">Escolha uma comanda ao lado ou abra uma nova.</Text></Stack></Paper>}
       </div>
     </Group>
   </Stack>;
@@ -47,7 +47,7 @@ export function Comandas({ me, selectedId, go }) {
 
 function ComandaCard({ k, active, onClick }) {
   return <UnstyledButton onClick={onClick} style={{ display: 'block' }}>
-    <Paper withBorder p="sm" style={{ borderColor: active ? '#0b6cff' : undefined, background: active ? '#f0f6ff' : undefined }}>
+    <Paper withBorder p="sm" className="pick-card" data-active={active || undefined}>
       <Group justify="space-between" wrap="nowrap"><Text fw={600} truncate>nº {k.number} · {k.clientName}</Text><Badge size="xs" variant="light" color={STATUS[k.status][1]}>{STATUS[k.status][0]}</Badge></Group>
       <Group justify="space-between"><Text size="xs" c="dimmed">{k.items.length} item(ns)</Text><Text size="sm" fw={600} className="mono">{brl(k.dueCents)}</Text></Group>
     </Paper>
@@ -147,7 +147,7 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
         {k.refundReason && <Alert color={k.status === 'refunded' ? 'red' : 'gray'} variant="light">{k.status === 'refunded' ? `Estornada por ${k.refundedBy}: ` : 'Cancelada: '}{k.refundReason}</Alert>}
         {k.discountAuthorizedBy && <Text size="xs" c="dimmed">Desconto autorizado por {k.discountAuthorizedBy}.</Text>}
       </Stack>
-      <Paper p="md" bg="#f8fafc" withBorder>
+      <Paper p="md" withBorder className="total-box">
         <Group justify="space-between"><Text>Subtotal</Text><Text className="mono">{brl(k.subtotalCents)}</Text></Group>
         <Group justify="space-between"><Text>Desconto{k.discount.kind === 'pct' && k.discount.value ? ` (${(k.discount.value / 100).toLocaleString('pt-BR')}%)` : ''}</Text><Text className="mono" c={k.discountCents ? 'red.7' : undefined}>{k.discountCents ? '−' : ''}{brl(k.discountCents)}</Text></Group>
         <Group justify="space-between"><Text fw={600}>Total</Text><Text fw={600} className="mono">{brl(k.totalCents)}</Text></Group>

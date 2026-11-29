@@ -19,6 +19,7 @@ html:root[data-look="navalha"] {
   --nb-side-bg: linear-gradient(180deg, #18181b 0%, #0e0e10 100%); --nb-side-fg: #c9c4b9; --nb-side-muted: #7a756c; --nb-side-border: rgba(255,255,255,.06);
   --nb-side-hover: rgba(255,255,255,.05); --nb-side-active-bg: linear-gradient(90deg, rgba(212,168,74,.22), rgba(212,168,74,.06)); --nb-side-active-fg: #f1d48a; --nb-side-active-shadow: inset 3px 0 0 #d4a84a;
   --nb-mark-bg: #d4a84a; --nb-mark-stripe: #18181b;
+  --nb-chart: #b98d2f; --nb-chart-top: #e2c477;
   --nb-auth-bg: radial-gradient(900px 600px at 0% 0%, rgba(212,168,74,.28) 0%, transparent 60%), radial-gradient(700px 500px at 100% 100%, rgba(212,168,74,.12) 0%, transparent 60%), #0e0e10;
   --mantine-color-artisys-0: #f4f3f1;
   --mantine-color-artisys-1: #e6e4e0;
@@ -191,3 +192,18 @@ html[data-look="classica"] .nb-logout:hover { color: var(--nb-accent) !important
   .print-sheet { border: none !important; padding: 0 !important; box-shadow: none !important; }
   .page-enter, .page-enter * { animation: none !important; }
 }
+
+/* Gráficos simples */
+.chart-bar { border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, var(--nb-chart-top, var(--mantine-color-artisys-4)), var(--nb-chart, var(--mantine-color-artisys-6))); transform-origin: bottom; animation: nb-grow .7s var(--nb-ease) both; transition: filter .15s; }
+.chart-bar:hover { filter: brightness(1.15); }
+.chart-bar.empty { background: var(--nb-border); }
+.chart-track { background: var(--nb-border); border-radius: 99px; overflow: hidden; }
+.chart-bar-h { border-radius: 99px; background: linear-gradient(90deg, var(--nb-chart, var(--mantine-color-artisys-6)), var(--nb-chart-top, var(--mantine-color-artisys-4))); transform-origin: left; animation: nb-grow-x .8s var(--nb-ease) both; }
+@keyframes nb-grow { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes nb-grow-x { from { transform: scaleX(0); } to { transform: none; } }
+
+/* Cartão escolhido (lista de comandas) e caixa de totais */
+.pick-card { transition: border-color .15s, background .15s, transform .15s var(--nb-ease); }
+.pick-card:hover { transform: translateX(2px); }
+.pick-card[data-active] { border-color: var(--nb-accent) !important; background: var(--nb-accent-soft) !important; box-shadow: 0 0 0 1px var(--nb-accent) inset !important; }
+.total-box { background: var(--nb-bg) !important; }

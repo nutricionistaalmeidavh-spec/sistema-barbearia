@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Paper, Text, Table, Badge, Button, Group, Stack, Modal, NumberInput, TextInput, Alert, ScrollArea, SegmentedControl, Drawer, SimpleGrid, Menu, ActionIcon, TextInput as Search } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { PackagePlus, ClipboardCheck, PackageMinus, MoreHorizontal, Search as SearchIcon, AlertTriangle } from 'lucide-react';
+import { PackagePlus, ClipboardCheck, PackageMinus, MoreHorizontal, Search as SearchIcon, AlertTriangle, Boxes, Package, Coins } from 'lucide-react';
 import { api, commandId, fmtDateTime } from '../api.js';
 import { MoneyInput, PageHeader, brl, toCents, fromCents } from '../kit/fields.jsx';
 import { Kpi } from '../kit/ui.jsx';
@@ -33,12 +33,12 @@ export function Estoque({ canEdit }) {
   }
 
   return <Stack gap="lg">
-    <PageHeader title="Estoque" text="O saldo é a soma das entradas, vendas, estornos e ajustes. A venda na comanda já dá baixa sozinha." />
+    <PageHeader icon={Boxes} title="Estoque" text="O saldo é a soma das entradas, vendas, estornos e ajustes. A venda na comanda já dá baixa sozinha." />
     <SimpleGrid cols={{ base: 2, md: 4 }}>
-      <Kpi label="Produtos ativos" value={rows.length} />
-      <Kpi label="Unidades em estoque" value={rows.reduce((t, r) => t + Math.max(r.balance, 0), 0)} />
-      <Kpi label="Valor em estoque (custo)" value={brl(rows.reduce((t, r) => t + r.valueCents, 0))} />
-      <Kpi label="Precisam de reposição" value={alerts.length} color={alerts.length ? 'orange.8' : undefined} />
+      <Kpi label="Produtos ativos" count={rows.length} icon={Package} tone="blue" />
+      <Kpi label="Unidades em estoque" count={rows.reduce((t, r) => t + Math.max(r.balance, 0), 0)} icon={Boxes} tone="violet" />
+      <Kpi label="Valor em estoque (custo)" cents={rows.reduce((t, r) => t + r.valueCents, 0)} icon={Coins} tone="green" />
+      <Kpi label="Precisam de reposição" count={alerts.length} color={alerts.length ? 'orange.8' : undefined} icon={AlertTriangle} tone={alerts.length ? 'red' : 'green'} />
     </SimpleGrid>
     <Group justify="space-between">
       <Search placeholder="Buscar produto ou código" leftSection={<SearchIcon size={16} />} value={q} onChange={e => setQ(e.currentTarget.value)} w={300} />

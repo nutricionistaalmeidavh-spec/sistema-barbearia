@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Paper, Text, Table, Badge, Button, Group, Stack, Modal, TextInput, Autocomplete, NumberInput, Switch, MultiSelect, Alert, ScrollArea, SegmentedControl } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { Plus, Layers } from 'lucide-react';
+import { Plus, Layers, ClipboardList } from 'lucide-react';
 import { api, commandId } from '../api.js';
 import { comboSavings } from '../../../../packages/domain/src/catalog.mjs';
 import { MoneyInput, PercentInput, PageHeader, ActiveBadge, brl, pct, toCents, toBp, fromCents, fromBp } from '../kit/fields.jsx';
@@ -48,7 +48,7 @@ export function Services({ canEdit, shopCommissionBp }) {
   }
 
   return <Stack gap="lg">
-    <PageHeader title="Serviços e combos" text={`Preço, duração e comissão. Sem comissão definida, vale a do barbeiro ou a padrão da barbearia (${pct(shopCommissionBp)}).`}>
+    <PageHeader icon={ClipboardList} title="Serviços e combos" text={`Preço, duração e comissão. Sem comissão definida, vale a do barbeiro ou a padrão da barbearia (${pct(shopCommissionBp)}).`}>
       <SegmentedControl size="xs" value={show} onChange={setShow} data={[{ value: 'active', label: 'Ativos' }, { value: 'all', label: 'Todos' }]} />
       {canEdit && <Button id="svc-new" leftSection={<Plus size={18} />} onClick={() => open(null)}>Novo serviço</Button>}
     </PageHeader>

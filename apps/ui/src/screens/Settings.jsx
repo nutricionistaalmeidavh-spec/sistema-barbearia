@@ -1,6 +1,8 @@
+import { Settings as SettingsIcon } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Paper, Title, Text, TextInput, NumberInput, Select, Button, Stack, Group, SimpleGrid, Alert, Switch } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
+import { PageHeader } from '../kit/ui.jsx';
 import { api, commandId } from '../api.js';
 
 export function Settings({ settings, onSaved, canEdit }) {
@@ -19,7 +21,7 @@ export function Settings({ settings, onSaved, canEdit }) {
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
   return <Stack gap="lg" component="form" onSubmit={save}>
-    <div><Title order={2}>Configurações</Title><Text c="dimmed">Valem para todo o sistema. Toda alteração fica registrada na auditoria.</Text></div>
+    <PageHeader icon={SettingsIcon} title="Configurações" text="Valem para todo o sistema. Toda alteração fica registrada na auditoria." />
     <Paper p="lg" withBorder><Stack>
       <Title order={4}>Barbearia</Title>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>

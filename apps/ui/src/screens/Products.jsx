@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Paper, Text, Table, Badge, Button, Group, Stack, Modal, TextInput, Autocomplete, NumberInput, Switch, Alert, ScrollArea, SegmentedControl } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { Plus, Barcode } from 'lucide-react';
+import { Plus, Barcode, Package } from 'lucide-react';
 import { api, commandId } from '../api.js';
 import { MoneyInput, PercentInput, PageHeader, ActiveBadge, brl, pct, toCents, toBp, fromCents, fromBp } from '../kit/fields.jsx';
 
@@ -35,7 +35,7 @@ export function Products({ canEdit }) {
   }
 
   return <Stack gap="lg">
-    <PageHeader title="Produtos" text="Pomadas, óleos e bebidas vendidos na comanda. O saldo e as entradas ficam na tela Estoque.">
+    <PageHeader icon={Package} title="Produtos" text="Pomadas, óleos e bebidas vendidos na comanda. O saldo e as entradas ficam na tela Estoque.">
       <SegmentedControl size="xs" value={show} onChange={setShow} data={[{ value: 'active', label: 'Ativos' }, { value: 'all', label: 'Todos' }]} />
       {canEdit && <Button id="prd-new" leftSection={<Plus size={18} />} onClick={() => open(null)}>Novo produto</Button>}
     </PageHeader>
