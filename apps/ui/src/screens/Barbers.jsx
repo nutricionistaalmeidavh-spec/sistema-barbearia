@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Paper, Text, Table, Badge, Button, Group, Stack, Modal, TextInput, Switch, Alert, ScrollArea, SimpleGrid, Tabs, ColorInput, Checkbox, Select, ActionIcon, Title, NumberInput, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { Plus, CalendarOff, Trash2, Clock, Phone } from 'lucide-react';
+import { Plus, CalendarOff, Trash2, Clock, Phone, Scissors } from 'lucide-react';
 import { api, commandId } from '../api.js';
 import { WEEKDAYS, hhmmToMin, minToHHMM, weeklyMinutes, DEFAULT_WEEK } from '../../../../packages/domain/src/schedule.mjs';
 import { MoneyInput, PercentInput, PageHeader, ActiveBadge, brl, pct, toCents, toBp, fromCents, fromBp } from '../kit/fields.jsx';
@@ -98,7 +98,7 @@ export function Barbers({ canEdit, canTimeOff, shopCommissionBp }) {
   };
 
   return <Stack gap="lg">
-    <PageHeader title="Barbeiros" text={`Cada barbeiro é uma coluna da agenda. Comissão padrão da barbearia: ${pct(shopCommissionBp)}.`}>
+    <PageHeader icon={Scissors} title="Barbeiros" text={`Cada barbeiro é uma coluna da agenda. Comissão padrão da barbearia: ${pct(shopCommissionBp)}.`}>
       {canEdit && <Button id="brb-new" leftSection={<Plus size={18} />} onClick={() => open(null)}>Novo barbeiro</Button>}
     </PageHeader>
 

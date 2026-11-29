@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Paper, Text, Table, Badge, Button, Group, Stack, Modal, TextInput, Alert, ScrollArea, Drawer, Title, Divider, ColorSwatch } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { notifications } from '@mantine/notifications';
-import { HandCoins, FileText, Lock, ArrowLeft, Download, Trash2 } from 'lucide-react';
+import { HandCoins, FileText, Lock, ArrowLeft, Download, Trash2, Percent } from 'lucide-react';
 import { api, commandId, fmtDateTime, savePdf } from '../api.js';
 import { MoneyInput, PageHeader, brl, pct, toCents } from '../kit/fields.jsx';
 
@@ -40,7 +40,7 @@ function Pending({ go }) {
   if (!rows) return null;
   const total = rows.reduce((t, r) => t + r.netCents, 0);
   return <Stack gap="lg">
-    <PageHeader title="Comissões" text="Calculadas sozinhas quando a comanda fecha. Feche o período de cada barbeiro para pagar: comissões + gorjetas − vales.">
+    <PageHeader icon={Percent} title="Comissões" text="Calculadas sozinhas quando a comanda fecha. Feche o período de cada barbeiro para pagar: comissões + gorjetas − vales.">
       <DatePickerInput id="cm-to" label="Até o dia" value={to} maxDate={today()} onChange={v => v && setTo(v)} valueFormat="DD/MM/YYYY" w={150} />
     </PageHeader>
     <Paper withBorder><ScrollArea>

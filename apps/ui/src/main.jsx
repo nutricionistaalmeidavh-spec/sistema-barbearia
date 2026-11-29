@@ -4,6 +4,7 @@ import '@mantine/notifications/styles.css';
 import '@mantine/dates/styles.css';
 import '@mantine/schedule/styles.css';
 import 'dayjs/locale/pt-br';
+import '@fontsource-variable/inter';
 import './app.css';
 import { Theme } from './theme.jsx';
 import App from './App.jsx';

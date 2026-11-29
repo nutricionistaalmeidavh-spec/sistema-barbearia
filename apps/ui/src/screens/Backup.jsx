@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Paper, Title, Text, Table, Button, Group, Stack, Badge, Alert, ScrollArea, Modal, PasswordInput, List } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { DatabaseBackup, History, RotateCcw } from 'lucide-react';
+import { PageHeader } from '../kit/ui.jsx';
 import { api, fmtBytes, fmtDateTime } from '../api.js';
 
 const KIND = { daily: ['Diário', 'artisys'], manual: ['Manual', 'teal'], 'pre-migration': ['Antes de atualizar', 'gray'], 'pre-restore': ['Antes de restaurar', 'orange'] };
@@ -26,7 +27,7 @@ export function Backup({ backup, reload }) {
   const items = backup?.items ?? [], pending = backup?.pendingRestore, last = backup?.lastRestore;
   return <Stack gap="lg">
     <Group justify="space-between" align="flex-end">
-      <div><Title order={2}>Backup</Title><Text c="dimmed">Um backup diário é feito sozinho ao abrir o sistema. Cada cópia é conferida antes de ser guardada.</Text></div>
+      <PageHeader icon={DatabaseBackup} title="Backup" text="Um backup diário é feito sozinho ao abrir o sistema. Cada cópia é conferida antes de ser guardada." />
       <Button leftSection={<DatabaseBackup size={18} />} loading={busy} onClick={run}>Fazer backup agora</Button>
     </Group>
 
