@@ -127,3 +127,17 @@ h1, h2, h3, h4, .mantine-Title-root { letter-spacing: var(--nb-display-tracking)
 .nb-m-card { animation: nb-fade-up .35s var(--nb-ease) both; }
 .nb-m-total { background: linear-gradient(160deg, var(--nb-accent-soft), #fff) !important; }
 @keyframes nb-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Recibo da impressora térmica (prévia com a mesma largura em colunas: 32 em 58 mm, 48 em 80 mm) */
+.receipt-paper { background: #fff; color: #111; padding: 14px 16px 22px; border: 1px solid var(--nb-border); border-radius: 4px 4px 0 0;
+  box-shadow: 0 10px 24px -12px rgba(10,31,66,.35); position: relative; animation: nb-fade-up .35s var(--nb-ease) both;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 8px repeat-x; }
+.receipt-paper pre { margin: 0; font: 600 12.5px/1.42 "Consolas", "Cascadia Mono", "Courier New", monospace; white-space: pre; }
+.receipt-paper[data-mm="58"] pre { font-size: 13px; }
+@media print {
+  body:has(.receipt-modal) .mantine-AppShell-root, body:has(.receipt-modal) .mantine-Modal-header, body:has(.receipt-modal) .receipt-modal > :not(.receipt-paper) { display: none !important; }
+  .receipt-modal .receipt-paper { box-shadow: none; border: none; -webkit-mask: none; padding: 0; }
+  .mantine-Modal-overlay { display: none !important; }
+  .mantine-Modal-inner { position: static !important; padding: 0 !important; }
+  .mantine-Modal-content { box-shadow: none !important; }
+}

@@ -31,6 +31,8 @@ Roteiro para a primeira instalação de verdade. Leva uns 40 minutos. Marque cad
 - [ ] Estoque: dar entrada da contagem inicial.
 - [ ] Clientes: importar o CSV e conferir a prévia antes de confirmar.
 - [ ] Criar o usuário da recepção e entrar com ele para conferir que não vê comissões nem relatórios.
+- [ ] Fiado: ligar ou desligar, limite por cliente e prazo padrão. Conferir a mensagem de aniversário.
+- [ ] Contas a pagar: lançar aluguel, energia e internet (repetidas por mês).
 
 ## 5. Teste de um dia (homologação)
 
@@ -45,6 +47,9 @@ Fazer com dados reais de um dia, junto com a recepção:
 - [ ] Início: faturamento do dia bate com o caixa.
 - [ ] Comissões: extrato de um barbeiro, salvar o PDF e conferir os valores com o dono.
 - [ ] Relatórios: exportar o CSV e abrir no Excel (acentos e valores certos).
+- [ ] Exportar planilhas: abrir o Excel de comandas e de caixa e conferir com o dia.
+- [ ] Fechar uma comanda no fiado, receber parte dele no caixa e conferir o saldo do cliente.
+- [ ] Imprimir a conferência e o recibo de uma comanda na térmica.
 
 ## 6. Backup e restauração
 
@@ -63,6 +68,16 @@ Fazer com dados reais de um dia, junto com a recepção:
 - [ ] Desligar o PC sem fechar o sistema (simular queda de energia) e abrir de novo: os dados do dia estão lá.
 - [ ] Anotar o que a recepção achou difícil (vira ajuste de tela).
 - [ ] Tudo certo: subir a versão para 1.0.0 e publicar.
+
+## Impressora térmica (recibo)
+
+1. Instale a impressora no Windows com o driver do fabricante (Elgin, Bematech, Epson etc.) e imprima a página de teste do Windows.
+2. Em **Configurações → Impressora térmica**, escolha a impressora na lista e o papel (58 ou 80 mm). Em branco, usa a impressora padrão do Windows.
+3. Preencha o cabeçalho (endereço, CNPJ se quiser) e a mensagem final. Clique em **Imprimir teste**.
+4. Se o texto sair cortado ou muito pequeno, confira no driver da impressora se o papel está com a mesma largura.
+5. Ligue **Imprimir ao fechar a comanda** se o dono quiser o recibo sempre. Senão, ele sai pelo botão **Imprimir recibo** na comanda.
+
+O recibo não é documento fiscal (está escrito nele).
 
 ## Celular dos barbeiros (Wi-Fi da barbearia)
 

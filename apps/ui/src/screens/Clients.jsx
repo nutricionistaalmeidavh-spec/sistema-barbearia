@@ -2,10 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import { Paper, Text, Table, Badge, Button, Group, Stack, Modal, TextInput, Textarea, Switch, Alert, ScrollArea, ActionIcon, Tooltip, FileButton, SegmentedControl } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { UserPlus, Search, MessageCircle, Upload, FileSpreadsheet, Contact } from 'lucide-react';
+import { UserPlus, Search, MessageCircle, Upload, FileSpreadsheet, Contact, Cake } from 'lucide-react';
 import { DateField } from '../kit/datetime.jsx';
 import { api, commandId } from '../api.js';
 import { PageHeader, ActiveBadge } from '../kit/fields.jsx';
+import { ExportButton } from '../kit/export.jsx';
+import { Aniversariantes } from './Aniversariantes.jsx';
 
 const EMPTY = { name: '', phone: '', email: '', birthdate: '', notes: '', active: true };
 const PAGE = 30;
@@ -17,7 +19,8 @@ async function readText(file) {
   return utf8.includes('�') ? new TextDecoder('windows-1252').decode(buf) : utf8;
 }
 
-export function Clients() {
+export function Clients({ tab, go, canExport }) {
+  const view = tab === 'aniversariantes' ? 'birthdays' : 'list';
   const [q, setQ] = useState(''), [debounced] = useDebouncedValue(q, 200), [show, setShow] = useState('active');
   const [data, setData] = useState({ items: [], total: 0 }), [loading, setLoading] = useState(true);
   const [edit, setEdit] = useState(null), [f, setF] = useState(EMPTY), [dupWarn, setDupWarn] = useState('');
@@ -75,9 +78,13 @@ export function Clients() {
 
   return <Stack gap="lg">
     <PageHeader icon={Contact} title="Clientes" text="Para cadastrar basta nome e celular. A busca aceita nome sem acento ou parte do número.">
+      {canExport && <ExportButton id="cli-export" dataset="clientes" />}
       <FileButton onChange={pickFile} accept=".csv,text/csv">{p => <Button {...p} id="cli-import" variant="default" leftSection={<Upload size={18} />} loading={busy && !edit}>Importar planilha</Button>}</FileButton>
       <Button id="cli-new" leftSection={<UserPlus size={18} />} onClick={() => open(null)}>Novo cliente</Button>
     </PageHeader>
+    <SegmentedControl id="cli-tab" w="fit-content" value={view} onChange={v => go(v === 'birthdays' ? 'clients/aniversariantes' : 'clients')}
+      data={[{ value: 'list', label: 'Todos os clientes' }, { value: 'birthdays', label: <Group gap={6} wrap="nowrap"><Cake size={15} />Aniversariantes</Group> }]} />
+    {view === 'birthdays' ? <Aniversariantes go={go} /> : <>
     <Group>
       <TextInput id="cli-search" ref={searchRef} style={{ flex: 1 }} size="md" leftSection={<Search size={18} />} placeholder="Buscar por nome ou celular" value={q} onChange={e => setQ(e.currentTarget.value)}
         onKeyDown={e => { if (e.key === 'Enter' && data.items.length === 0 && q.trim()) open(null); }} />
@@ -103,6 +110,7 @@ export function Clients() {
       <Text size="sm" c="dimmed">{data.total} cliente(s){q && ' encontrados'}</Text>
       {data.items.length < data.total && <Button variant="subtle" onClick={() => load(data.items.length)} loading={loading}>Carregar mais</Button>}
     </Group>
+    </>}
 
     <Modal opened={!!edit} onClose={() => setEdit(null)} title={edit === 'new' ? 'Novo cliente' : 'Editar cliente'} centered size="lg">
       <Stack component="form" onSubmit={save}>

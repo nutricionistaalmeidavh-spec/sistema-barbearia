@@ -1,15 +1,19 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Paper, Group, Button, Text, Badge, Stack, Select, Table, ActionIcon, NumberInput, SegmentedControl, Divider, Alert, Modal, TextInput, PasswordInput, Textarea, ScrollArea, Title, SimpleGrid, UnstyledButton, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { Plus, Trash2, ReceiptText, Banknote, QrCode, CreditCard, Wallet, Undo2, XCircle, KeyRound, Scissors, Package, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, ReceiptText, Banknote, QrCode, CreditCard, Wallet, Undo2, XCircle, KeyRound, Scissors, Package, CheckCircle2, Printer, NotebookPen } from 'lucide-react';
+import { DateField } from '../kit/datetime.jsx';
+import { usePrint, printComanda } from '../kit/print.jsx';
 import { api, commandId, fmtDateTime } from '../api.js';
 import { MoneyInput, PercentInput, PageHeader, brl, toCents, fromCents } from '../kit/fields.jsx';
 
-const METHODS = [['cash', 'Dinheiro', Banknote], ['pix', 'Pix', QrCode], ['debit', 'Débito', CreditCard], ['credit', 'Crédito', CreditCard], ['other', 'Outro', Wallet]];
+const METHODS = [['cash', 'Dinheiro', Banknote], ['pix', 'Pix', QrCode], ['debit', 'Débito', CreditCard], ['credit', 'Crédito', CreditCard], ['other', 'Outro', Wallet], ['account', 'Fiado', NotebookPen]];
+const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const br = day => day ? day.split('-').reverse().join('/') : '';
 const STATUS = { open: ['Aberta', 'artisys'], closed: ['Fechada', 'teal'], refunded: ['Estornada', 'red'], cancelled: ['Cancelada', 'gray'] };
 const itemsBody = items => items.map(i => ({ kind: i.kind, refId: i.refId, barberId: i.barberId, qty: i.qty }));
 
-export function Comandas({ me, selectedId, go }) {
+export function Comandas({ me, selectedId, go, settings }) {
   const [list, setList] = useState(null), [barbers, setBarbers] = useState([]), [services, setServices] = useState([]), [products, setProducts] = useState([]);
   const [cash, setCash] = useState(undefined);
   const load = () => Promise.all([api('/api/comandas').then(setList), api('/api/cash').then(r => setCash(r.current))]);
@@ -38,7 +42,7 @@ export function Comandas({ me, selectedId, go }) {
         {done.map(k => <ComandaCard key={k.id} k={k} active={k.id === selectedId} onClick={() => select(k.id)} />)}
       </Stack>
       <div style={{ flex: 1, minWidth: 0 }}>
-        {selected ? <Editor key={selected.id} k={selected} me={me} barbers={barbers} services={services} products={products} cashOpen={!!cash} onChange={k => { replace(k); if (k.status !== 'open') load(); }} go={go} />
+        {selected ? <Editor key={selected.id} k={selected} me={me} settings={settings} barbers={barbers} services={services} products={products} cashOpen={!!cash} onChange={k => { replace(k); if (k.status !== 'open') load(); }} go={go} />
           : <Paper withBorder p="xl"><Stack align="center" gap="xs"><span className="empty-icon"><ReceiptText size={22} /></span><Text c="dimmed">Escolha uma comanda ao lado ou abra uma nova.</Text></Stack></Paper>}
       </div>
     </Group>
@@ -84,13 +88,14 @@ function AdminBox({ onAuth, busy, label }) {
   </Group>;
 }
 
-function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) {
+function Editor({ k, me, settings, barbers, services, products, cashOpen, onChange, go }) {
   const editable = k.status === 'open', isAdmin = me.role === 'admin';
   const [error, setError] = useState(''), [needAdmin, setNeedAdmin] = useState(null), [busy, setBusy] = useState(false);
   const [addSvc, setAddSvc] = useState({ serviceId: null, barberId: k.items.find(i => i.barberId)?.barberId ?? barbers[0]?.id ?? null });
   const [disc, setDisc] = useState({ kind: k.discount.value ? k.discount.kind : 'pct', value: !k.discount.value ? '' : k.discount.kind === 'pct' ? k.discount.value / 100 : fromCents(k.discount.value) });
   const [tip, setTip] = useState({ value: fromCents(k.tipCents) || '', barberId: k.tipBarberId ?? k.items.find(i => i.barberId)?.barberId ?? null });
   const [pay, setPay] = useState(false), [refund, setRefund] = useState(null), [cancel, setCancel] = useState(null);
+  const print = usePrint();
   const queue = useRef(Promise.resolve()), latest = useRef(k);
   latest.current = k;
 
@@ -137,8 +142,11 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
       <div><Group gap="xs"><Title order={3}>Comanda nº {k.number}</Title><Badge variant="light" color={STATUS[k.status][1]}>{STATUS[k.status][0]}</Badge>{busy && <Text size="xs" c="dimmed">salvando…</Text>}</Group>
         <Text c="dimmed">{k.clientName} · aberta {fmtDateTime(k.openedAt)}{k.closedAt && ` · fechada ${fmtDateTime(k.closedAt)} por ${k.closedBy}`}</Text>
         {editable && <ClientPicker k={k} onPick={pickClient} />}</div>
-      {editable && <Button variant="subtle" color="red" leftSection={<XCircle size={16} />} onClick={() => setCancel({ reason: '' })}>Cancelar comanda</Button>}
-      {k.status === 'closed' && <Button id="cmd-refund" variant="light" color="red" leftSection={<Undo2 size={16} />} onClick={() => setRefund({ reason: '' })}>Estornar</Button>}
+      <Group gap="xs">
+        {k.items.length > 0 && <Button id="cmd-print" variant="default" leftSection={<Printer size={16} />} loading={print.busy} onClick={() => print.run(k.id, { copy: k.status !== 'open' })}>{editable ? 'Imprimir conferência' : 'Imprimir recibo'}</Button>}
+        {editable && <Button variant="subtle" color="red" leftSection={<XCircle size={16} />} onClick={() => setCancel({ reason: '' })}>Cancelar comanda</Button>}
+        {k.status === 'closed' && <Button id="cmd-refund" variant="light" color="red" leftSection={<Undo2 size={16} />} onClick={() => setRefund({ reason: '' })}>Estornar</Button>}
+      </Group>
     </Group>
 
     {editable && <Group align="flex-end" gap="xs" mb="md" wrap="wrap">
@@ -185,7 +193,8 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
           <Text size="xs" c="dimmed">A gorjeta vai inteira para o barbeiro e não entra no faturamento.</Text>
         </>}
         {!editable && k.payments.length > 0 && <Paper withBorder p="sm"><Text size="sm" fw={600} mb={4}>Pagamentos</Text>
-          {k.payments.map((p, i) => <Group key={i} justify="space-between"><Text size="sm">{p.label}{p.changeCents ? ` (recebeu ${brl(p.receivedCents)}, troco ${brl(p.changeCents)})` : ''}</Text><Text size="sm" className="mono">{brl(p.amountCents)}</Text></Group>)}</Paper>}
+          {k.payments.map((p, i) => <Group key={i} justify="space-between"><Text size="sm">{p.label}{p.changeCents ? ` (recebeu ${brl(p.receivedCents)}, troco ${brl(p.changeCents)})` : ''}
+            {p.method === 'account' && k.credit && <Badge ml={6} size="sm" variant="light" color={k.credit.status === 'paid' ? 'teal' : k.credit.status === 'cancelled' ? 'gray' : 'orange'}>{k.credit.status === 'paid' ? 'pago' : k.credit.status === 'cancelled' ? 'cancelado' : `vence ${br(k.credit.dueDate)}`}</Badge>}</Text><Text size="sm" className="mono">{brl(p.amountCents)}</Text></Group>)}</Paper>}
         {k.refundReason && <Alert color={k.status === 'refunded' ? 'red' : 'gray'} variant="light">{k.status === 'refunded' ? `Estornada por ${k.refundedBy}: ` : 'Cancelada: '}{k.refundReason}</Alert>}
         {k.discountAuthorizedBy && <Text size="xs" c="dimmed">Desconto autorizado por {k.discountAuthorizedBy}.</Text>}
       </Stack>
@@ -202,7 +211,11 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
     </SimpleGrid>
     {error && <Alert color="red" variant="light" mt="md">{error}</Alert>}
 
-    <Payment opened={pay} k={k} onClose={() => setPay(false)} onDone={next => { setPay(false); onChange(next); notifications.show({ color: 'teal', message: `Comanda nº ${next.number} fechada` }); }} go={go} />
+    <Payment opened={pay} k={k} isAdmin={isAdmin} settings={settings} onClose={() => setPay(false)} go={go} onDone={next => {
+      setPay(false); onChange(next); notifications.show({ color: 'teal', message: `Comanda nº ${next.number} fechada` });
+      if (settings?.printOnClose) printComanda(next.id).catch(e => notifications.show({ color: 'red', message: e.message, autoClose: 8000 }));
+    }} />
+    {print.modal}
 
     <Modal opened={!!refund} onClose={() => setRefund(null)} title={`Estornar comanda nº ${k.number}`} centered>
       {refund && <Stack>
@@ -228,37 +241,49 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
   }
 }
 
-function Payment({ opened, k, onClose, onDone, go }) {
+function Payment({ opened, k, isAdmin, settings, onClose, onDone, go }) {
   const [lines, setLines] = useState([]), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  useEffect(() => { if (opened) { setLines([]); setError(''); } }, [opened]);
+  const [credit, setCredit] = useState(null), [due, setDue] = useState(''), [needAdmin, setNeedAdmin] = useState(false);
+  useEffect(() => { if (opened) { setLines([]); setError(''); setNeedAdmin(false); setDue(addDays(settings?.creditDays ?? 30)); } }, [opened]);
+  useEffect(() => { if (opened && k.clientId) api(`/api/credit/${k.clientId}`).then(setCredit).catch(() => setCredit(null)); else setCredit(null); }, [opened, k.clientId]);
   const paid = lines.reduce((s, l) => s + (toCents(l.amount) ?? 0), 0), left = k.dueCents - paid;
+  const hasAccount = lines.some(l => l.method === 'account'), creditOn = settings?.creditEnabled !== false;
   const add = method => setLines(ls => [...ls, { method, amount: fromCents(Math.max(left, 0)), received: '' }]);
   const set = (i, patch) => setLines(ls => ls.map((l, j) => j === i ? { ...l, ...patch } : l));
-  async function close() {
+  async function close(adminAuth) {
     setBusy(true); setError('');
     try {
       const payments = lines.map(l => ({ method: l.method, amountCents: toCents(l.amount) ?? 0, ...(l.method === 'cash' && l.received !== '' ? { receivedCents: toCents(l.received) } : {}) }));
-      onDone(await api(`/api/comandas/${k.id}/close`, { method: 'POST', body: { commandId: commandId(), revision: k.revision, payments } }));
-    } catch (e) { setError(e.code === 'CASH_CLOSED' ? 'CASH_CLOSED' : e.message); } finally { setBusy(false); }
+      onDone(await api(`/api/comandas/${k.id}/close`, { method: 'POST', body: { commandId: commandId(), revision: k.revision, payments, ...(hasAccount ? { creditDueDate: due } : {}), ...(adminAuth ? { adminAuth } : {}) } }));
+    } catch (e) {
+      if (e.code === 'CREDIT_LIMIT') { setNeedAdmin(true); setError(e.message); }
+      else setError(e.code === 'CASH_CLOSED' ? 'CASH_CLOSED' : e.message);
+    } finally { setBusy(false); }
   }
+  const disabledWhy = m => m !== 'account' ? null : !creditOn ? 'O fiado está desligado nas Configurações' : !k.clientId ? 'Fiado só para cliente cadastrado: escolha o cliente na comanda' : hasAccount ? 'Já tem fiado nesta comanda' : null;
   return <Modal opened={opened} onClose={onClose} title={<Text fw={700}>Receber · comanda nº {k.number}</Text>} centered size="lg">
     <Stack>
       <Group justify="space-between"><Text size="lg">A pagar</Text><Text size="xl" fw={800} className="mono">{brl(k.dueCents)}</Text></Group>
-      <SimpleGrid cols={5} spacing="xs">{METHODS.map(([m, label, Icon]) => <Button key={m} id={`pay-${m}`} variant="light" h={58} onClick={() => add(m)} disabled={left <= 0}>
-        <Stack gap={2} align="center"><Icon size={18} /><Text size="xs" fw={600}>{label}</Text></Stack></Button>)}</SimpleGrid>
-      {lines.map((l, i) => { const change = l.method === 'cash' && l.received !== '' ? (toCents(l.received) ?? 0) - (toCents(l.amount) ?? 0) : null; return <Paper key={i} withBorder p="sm">
+      <SimpleGrid cols={6} spacing="xs">{METHODS.map(([m, label, Icon]) => { const why = disabledWhy(m); const btn = <Button key={m} id={`pay-${m}`} variant="light" color={m === 'account' ? 'orange' : undefined} h={58} onClick={() => add(m)} disabled={left <= 0 || !!why}>
+        <Stack gap={2} align="center"><Icon size={18} /><Text size="xs" fw={600}>{label}</Text></Stack></Button>;
+        return why && left > 0 ? <Tooltip key={m} label={why} withArrow multiline w={220}><div>{btn}</div></Tooltip> : btn; })}</SimpleGrid>
+      {lines.map((l, i) => { const change = l.method === 'cash' && l.received !== '' ? (toCents(l.received) ?? 0) - (toCents(l.amount) ?? 0) : null; return <Paper key={i} withBorder p="sm" bg={l.method === 'account' ? 'orange.0' : undefined}>
         <Group align="flex-end" gap="xs">
           <Text fw={600} w={80}>{METHODS.find(x => x[0] === l.method)[1]}</Text>
           <MoneyInput id={`pay-amount-${i}`} label="Valor" w={140} value={l.amount} onChange={v => set(i, { amount: v })} />
           {l.method === 'cash' && <MoneyInput id={`pay-received-${i}`} label="Recebido" w={140} value={l.received} onChange={v => set(i, { received: v })} />}
+          {l.method === 'account' && <DateField id="pay-due" label="Vence em" w={150} value={due} onChange={v => setDue(v || addDays(settings?.creditDays ?? 30))} minDate={new Date()} />}
           {change !== null && <Badge size="lg" color={change >= 0 ? 'teal' : 'red'} variant="light">{change >= 0 ? `Troco ${brl(change)}` : 'Recebido menor que o valor'}</Badge>}
           <ActionIcon variant="subtle" color="red" ml="auto" onClick={() => setLines(ls => ls.filter((_, j) => j !== i))} aria-label="Tirar pagamento"><Trash2 size={16} /></ActionIcon>
-        </Group></Paper>; })}
+        </Group>
+        {l.method === 'account' && credit && <Text size="xs" c="dimmed" mt={6}>{k.clientName} {credit.openCents ? `já deve ${brl(credit.openCents)}` : 'não tem fiado em aberto'}{credit.limitCents ? ` · limite ${brl(credit.limitCents)}` : ''}. O fiado vira conta a receber e não entra no caixa até ser pago.</Text>}
+      </Paper>; })}
       <Group justify="space-between"><Text c={left === 0 ? 'teal.8' : left > 0 ? 'orange.8' : 'red'} fw={600}>{left === 0 ? 'Tudo certo' : left > 0 ? `Falta ${brl(left)}` : `Passou ${brl(-left)}`}</Text>
         <Text size="sm" c="dimmed">Pago {brl(paid)}</Text></Group>
       {error === 'CASH_CLOSED' ? <Alert color="orange" variant="light">O caixa está fechado. <Button size="xs" variant="subtle" onClick={() => go('caixa')}>Abrir caixa</Button></Alert>
-        : error && <Alert color="red" variant="light">{error}</Alert>}
-      <Button id="pay-close" size="md" leftSection={<CheckCircle2 size={18} />} disabled={left !== 0 || !lines.length} loading={busy} onClick={close}>Fechar comanda</Button>
+        : error && <Alert color={needAdmin ? 'orange' : 'red'} variant="light" title={needAdmin ? 'Passa do limite do fiado' : undefined}>{error}
+          {needAdmin && !isAdmin && <Stack mt="xs"><AdminBox busy={busy} label="Autorizar fiado" onAuth={c => close(c)} /></Stack>}</Alert>}
+      <Button id="pay-close" size="md" leftSection={<CheckCircle2 size={18} />} disabled={left !== 0 || !lines.length} loading={busy} onClick={() => close()}>Fechar comanda</Button>
     </Stack>
   </Modal>;
 }

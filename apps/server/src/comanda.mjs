@@ -5,11 +5,12 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError, bad, conflict, missing, requireString, checkRevision } from './http-errors.mjs';
 import { audit } from './audit.mjs';
-import { computeTotals, settlePayments, itemCommission, METHODS } from '../../../packages/domain/src/comanda.mjs';
+import { computeTotals, settlePayments, itemCommission, PAY_METHODS as METHODS } from '../../../packages/domain/src/comanda.mjs';
 import { requireOpenSession, movement } from './cash.mjs';
 import { saleMovements, refundMovements } from './stock.mjs';
 import { reverseOnRefund } from './commissions.mjs';
 import { dayBounds } from './clock.mjs';
+import { chargeCredit, refundCredit, creditOfComanda } from './finance.mjs';
 
 import { clockIso as iso } from './clock.mjs';
 const shop = db => db.prepare("SELECT max_discount_pct, default_commission_bp, approval_mode FROM shop_settings WHERE id='local'").get();
@@ -28,6 +29,7 @@ function view(db, r) {
     tipCents: r.tip_cents, tipBarberId: r.tip_barber_id, dueCents: r.total_cents + r.tip_cents, notes: r.notes,
     discountAuthorizedBy: r.discount_authorized_by, openedAt: r.opened_at, closedAt: r.closed_at, closedBy: name(r.closed_by),
     refundedAt: r.refunded_at, refundedBy: name(r.refunded_by), refundReason: r.refund_reason ?? '', revision: r.revision, items, payments,
+    credit: payments.some(p => p.method === 'account') ? creditOfComanda(db, r.id) : null,
   };
 }
 export function getComanda(db, id) { return view(db, db.prepare('SELECT * FROM comanda WHERE id=?').get(id) ?? missing('Comanda')); }
@@ -135,7 +137,7 @@ export function updateComanda(db, actor, id, body, { authorizeAdmin }) {
   return getComanda(db, id);
 }
 
-export function closeComanda(db, actor, id, body) {
+export function closeComanda(db, actor, id, body, { authorizeAdmin } = {}) {
   const cur = db.prepare('SELECT * FROM comanda WHERE id=?').get(id) ?? missing('Comanda');
   checkRevision(cur, body?.revision);
   if (cur.status !== 'open') conflict('Esta comanda já foi fechada', 'COMANDA_NOT_OPEN');
@@ -157,7 +159,12 @@ export function closeComanda(db, actor, id, body) {
   writeItems(db, id, items, totals.lines, commissions);
   saleMovements(db, actor, id, items); // RN-24: a venda baixa o estoque
   const insPay = db.prepare('INSERT INTO comanda_payment(comanda_id,position,method,amount_cents,received_cents,change_cents) VALUES(?,?,?,?,?,?)');
-  payments.forEach((p, i) => { insPay.run(id, i, p.method, p.amountCents, p.receivedCents, p.changeCents); movement(db, session, actor, { kind: 'sale', method: p.method, amountCents: p.amountCents, comandaId: id }); });
+  payments.forEach((p, i) => {
+    insPay.run(id, i, p.method, p.amountCents, p.receivedCents, p.changeCents);
+    // Fiado vira conta a receber do cliente; só o que foi pago agora entra no caixa.
+    if (p.method === 'account') chargeCredit(db, actor, cur, p.amountCents, body, authorizeAdmin);
+    else movement(db, session, actor, { kind: 'sale', method: p.method, amountCents: p.amountCents, comandaId: id });
+  });
   db.prepare("UPDATE comanda SET status='closed', subtotal_cents=?, discount_cents=?, total_cents=?, cash_session_id=?, closed_by=?, closed_at=?, revision=revision+1 WHERE id=?")
     .run(totals.subtotalCents, totals.discountCents, totals.totalCents, session.id, actor.id, iso(), id);
   if (cur.appointment_id) db.prepare("UPDATE appointment SET status='done', revision=revision+1, updated_at=? WHERE id=? AND status NOT IN ('cancelled','no_show')").run(iso(), cur.appointment_id);
@@ -185,7 +192,8 @@ export function refundComanda(db, actor, id, body, { authorizeAdmin }) {
   const approver = actor.role === 'admin' ? actor : body.adminAuth ? authorizeAdmin(body.adminAuth)
     : (() => { throw new HttpError(403, 'REFUND_NEEDS_ADMIN', 'Estorno precisa da senha do administrador.'); })();
   const session = requireOpenSession(db);
-  const payments = db.prepare('SELECT method, amount_cents FROM comanda_payment WHERE comanda_id=?').all(id);
+  const payments = db.prepare("SELECT method, amount_cents FROM comanda_payment WHERE comanda_id=? AND method <> 'account'").all(id);
+  refundCredit(db, actor, cur, reason, session);
   for (const p of payments) movement(db, session, actor, { kind: 'refund', method: p.method, amountCents: -p.amount_cents, comandaId: id, reason });
   db.prepare("UPDATE comanda SET status='refunded', refunded_by=?, refunded_at=?, refund_reason=?, revision=revision+1 WHERE id=?").run(actor.id, iso(), reason, id);
   reverseOnRefund(db, actor, cur, reason);
