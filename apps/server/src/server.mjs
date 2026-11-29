@@ -89,7 +89,7 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
 
     if (m === 'GET' && route === '/api/auth/status') {
       const user = auth.currentUser(req);
-      return send(res, 200, { needsSetup: !auth.configured(), user, permissions: user ? permissionsFor(user.role) : [], roles: ROLES });
+      return send(res, 200, { needsSetup: !auth.configured(), user: user && { ...user, barberId: catalog.barberForOperator(db, user)?.id ?? null }, permissions: user ? permissionsFor(user.role) : [], roles: ROLES });
     }
     if (m === 'POST' && route === '/api/auth/setup') {
       const r = auth.setup(body);
@@ -256,6 +256,12 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     if (m === 'GET' && route === '/api/stock') { need('stock:read'); return send(res, 200, stock.listStock(db, { includeInactive: inactive })); }
     if (m === 'GET' && (hit = route.match(new RegExp(`^/api/stock/${ID}$`)))) { need('stock:read'); return send(res, 200, stock.productHistory(db, hit[1])); }
     if (m === 'POST' && route === '/api/stock/movements') return write('stock:write', () => stock.addStockMovement(db, user, body), 201);
+    if (m === 'GET' && route === '/api/me/commissions') {
+      need('commission:own');
+      const mine = catalog.barberForOperator(db, user);
+      if (!mine) throw new HttpError(404, 'BARBER_NOT_LINKED', 'Seu usuário ainda não está ligado a um barbeiro. Peça ao dono para fazer a ligação em Barbeiros.');
+      return send(res, 200, { ...commissions.statement(db, mine.id), payouts: commissions.listPayouts(db, { barberId: mine.id }).slice(0, 6) });
+    }
     if (m === 'GET' && route === '/api/commissions') { need('commission:manage'); return send(res, 200, commissions.pendingSummary(db, { to: q('to') })); }
     if (m === 'GET' && (hit = route.match(new RegExp(`^/api/commissions/${ID}$`)))) { need('commission:manage'); return send(res, 200, commissions.statement(db, hit[1], { to: q('to') })); }
     if (m === 'POST' && route === '/api/advances') return write('commission:manage', () => commissions.addAdvance(db, user, body), 201);

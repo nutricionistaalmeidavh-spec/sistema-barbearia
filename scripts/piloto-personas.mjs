@@ -113,7 +113,14 @@ await carlos.step('cadastrar barbeiro com jornada pela tela', async () => {
   await carlos.nav('Barbeiros');
   await cp.getByRole('button', { name: /Novo barbeiro|Novo/ }).first().click();
   await cp.getByLabel(L('Nome')).fill('Rafael Lima');
-  await carlos.shot('cadastro-barbeiro', 'Cadastro de barbeiro: jornada por dia da semana. Carlos procura onde dizer "terça a sábado, 9h às 19h, almoço 12h às 13h".');
+  await cp.getByRole('tab', { name: 'Jornada' }).click();
+  for (const d of [0, 1]) { const box = cp.locator(`#day-${d}`); if (await box.isChecked()) await box.uncheck(); }
+  for (const d of [2, 3, 4, 5, 6]) { const box = cp.locator(`#day-${d}`); if (!(await box.isChecked())) await box.check(); }
+  const extra = cp.getByRole('button', { name: '+ período' }).first();
+  if (await cp.locator('#day-2-b-s').count() === 0 && await extra.count()) await cp.locator('#day-2').locator('xpath=ancestor::div[contains(@class,"mantine-Group-root")][1]').getByRole('button', { name: '+ período' }).click();
+  const copy = cp.locator('#day-copy');
+  if (await copy.count()) await copy.click();
+  await carlos.shot('cadastro-barbeiro', (await copy.count()) ? 'Jornada: Carlos marca terça a sábado, acerta a terça (9h às 12h e 13h às 19h) e usa o mesmo horário nos outros dias.' : 'Cadastro de barbeiro: jornada por dia da semana. Carlos procura onde dizer "terça a sábado, 9h às 19h, almoço 12h às 13h".');
   await cp.getByRole('button', { name: /^Salvar|^Cadastrar/ }).first().click();
   await cp.getByText('Rafael Lima').first().waitFor();
 });
@@ -233,9 +240,15 @@ await ana.step('desconto de 15% para cliente amigo (acima do limite)', async () 
   await ap.getByText(/Comanda nº/).first().waitFor();
   await ana.money('Desconto', '15');
   await ap.getByRole('button', { name: 'Aplicar' }).first().click();
-  await ap.getByText('Precisa do administrador').waitFor();
+  const reason = ap.locator('#appr-reason');
+  await ap.getByText(/Precisa do administrador|Desconto acima do limite/).first().waitFor();
+  if (!(await reason.count())) return 'só com a senha do administrador: sem o dono, a Ana fica travada';
+  await reason.fill('Cliente amigo do Carlos');
+  await ana.shot('desconto-com-motivo', 'Desconto acima do limite sem o dono: a Ana escreve o motivo e segue. O Carlos vê depois no Início.');
+  await ap.locator('#appr-ok').click();
+  await reason.waitFor({ state: 'detached' });
+  return 'liberado com motivo';
 });
-await ana.shot('desconto-precisa-admin', 'Desconto acima do limite: pede usuário e senha do administrador ali mesmo. Sem o dono por perto, a Ana fica travada.');
 await ana.ctx.close();
 
 /* ======================================================================
@@ -305,9 +318,14 @@ await julia.step('encaixe no horário ocupado (pede senha do dono)', async () =>
   if (await hora.getAttribute('type') === 'time') await hora.fill('13:00'); else { await hora.click(); await hora.pressSequentially('1300', { delay: 60 }); }
   await dlg.getByRole('button', { name: 'Agendar' }).click();
   await jp.getByText('Horário ocupado').waitFor();
+  await julia.shot('horario-ocupado', 'Horário ocupado: o sistema sugere os próximos livres ou o encaixe, agora com um motivo quando o dono não está.');
+  const reason = jp.locator('#guard-reason');
+  if (!(await reason.count())) { await jp.keyboard.press('Escape'); await jp.keyboard.press('Escape'); return 'encaixe só com a senha do administrador'; }
+  await reason.fill('O Rafael aceitou atender os dois');
+  await jp.locator('#guard-overbook').click();
+  await jp.getByText(/agendado/).first().waitFor();
+  return 'encaixe feito com motivo';
 });
-await julia.shot('horario-ocupado', 'Horário ocupado: o sistema sugere os próximos livres ou o encaixe com a senha do administrador.');
-await jp.keyboard.press('Escape'); await jp.keyboard.press('Escape');
 
 // Duas recepcionistas mexendo na mesma comanda (dois computadores ou duas abas).
 await julia.step('mesma comanda aberta em duas abas', async () => {
@@ -338,17 +356,23 @@ await bruno.step('entrar', async () => {
   await bp.getByRole('button', { name: 'Entrar' }).click();
   await bp.getByText(/^Olá,/).waitFor();
 });
-await bruno.shot('inicio-barbeiro', 'Bruno (barbeiro) entra: o Início fica quase vazio para ele.');
+await bruno.shot('inicio-barbeiro', 'Bruno (barbeiro) entra: vê os atendimentos dele de hoje e quanto tem a receber.');
 await bruno.step('ver só a minha agenda de hoje', async () => {
   await bruno.nav('Agenda');
-  await bp.getByText('Bruno Costa').first().waitFor();
-  return 'vê a agenda de todos os barbeiros, sem filtro "só a minha"';
+  await bp.getByRole('button', { name: 'Fila de espera' }).waitFor();
+  const only = bp.getByLabel('Só a minha agenda');
+  if (!(await only.count())) return 'vê a agenda de todos os barbeiros, sem filtro "só a minha"';
+  const others = await bp.getByText('Rafael Lima').count();
+  return others ? 'o filtro existe, mas ainda mostra os outros' : 'abre só com a coluna dele (dá para ver todos no botão)';
 });
-await bruno.shot('agenda-barbeiro', 'Na agenda ele vê todos os barbeiros e não consegue mexer em nada.');
+await bruno.shot('agenda-barbeiro', 'Na agenda ele vê só a coluna dele; o botão "Só a minha agenda" mostra os outros.');
 await bruno.step('ver quanto já ganhou de comissão', async () => {
   const nav = await bp.getByRole('navigation').innerText();
-  if (!/Comiss/.test(nav)) throw new Error('não existe menu de comissões para o barbeiro');
+  if (!/comiss/i.test(nav)) throw new Error('não existe menu de comissões para o barbeiro');
+  await bruno.nav('Minhas comissões');
+  await bp.getByText(/A pagar|Fica devendo/).first().waitFor();
 });
+await bruno.shot('minhas-comissoes', 'Minhas comissões: o extrato do Bruno desde o último acerto.');
 await bruno.ctx.close();
 
 /* ======================================================================

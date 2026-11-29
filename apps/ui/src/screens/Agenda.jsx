@@ -28,11 +28,12 @@ const ACTIONS = {
 };
 const LABELS = { today: 'Hoje', next: 'Próximo dia', previous: 'Dia anterior', day: 'Dia', week: 'Semana', month: 'Mês', year: 'Ano', more: 'mais', noEvents: 'Sem agendamentos', timeSlot: 'Horário', allDay: 'Dia todo', resource: 'Barbeiro', resources: 'Barbeiros', resourceSlot: 'Horário livre', moreLabel: n => `+${n}` };
 
-export function Agenda({ settings, isAdmin, canWrite, canComanda, go }) {
+export function Agenda({ settings, isAdmin, canWrite, canComanda, myBarberId, go }) {
   const [date, setDate] = useState(todayStr()), [data, setData] = useState(null), [error, setError] = useState('');
   const [barbers, setBarbers] = useState([]), [services, setServices] = useState([]);
   const [form, setForm] = useState(null), [open, setOpen] = useState(null), [showClosed, setShowClosed] = useState(false);
-  const [wait, setWait] = useState(null), [cancel, setCancel] = useState(null);
+  const [wait, setWait] = useState(null), [cancel, setCancel] = useState(null), [onlyMine, setOnlyMine] = useState(!!myBarberId);
+  const mine = b => !onlyMine || !myBarberId || b === myBarberId;
   const guard = useGuard({ isAdmin });
 
   const load = useCallback(() => api(`/api/agenda?date=${date}`).then(setData).catch(e => setError(e.message)), [date]);
@@ -40,20 +41,20 @@ export function Agenda({ settings, isAdmin, canWrite, canComanda, go }) {
   useEffect(() => { api('/api/barbers').then(setBarbers); api('/api/services').then(setServices); }, []);
   const current = open && data?.appointments.find(a => a.id === open);
 
-  const resources = useMemo(() => (data?.barbers ?? []).map(b => ({ id: b.id, label: b.name, color: b.color, payload: b })), [data]);
+  const resources = useMemo(() => (data?.barbers ?? []).filter(b => mine(b.id)).map(b => ({ id: b.id, label: b.name, color: b.color, payload: b })), [data, onlyMine]);
   const events = useMemo(() => {
     if (!data) return [];
-    const appts = data.appointments.filter(a => showClosed || (a.status !== 'cancelled' && a.status !== 'no_show')).map(a => ({
+    const appts = data.appointments.filter(a => mine(a.barberId) && (showClosed || (a.status !== 'cancelled' && a.status !== 'no_show'))).map(a => ({
       id: a.id, title: a.clientName, start: `${date} ${a.start}:00`, end: `${date} ${a.end}:00`, resourceId: a.barberId,
       color: STATUS_STYLE[a.status].color ?? data.barbers.find(b => b.id === a.barberId)?.color ?? 'blue', variant: STATUS_STYLE[a.status].variant, payload: a,
     }));
     // Bloqueios e fora da jornada aparecem como fundo, para a recepção ver onde não dá para marcar.
-    const background = data.barbers.flatMap(b => [
+    const background = data.barbers.filter(b => mine(b.id)).flatMap(b => [
       ...b.blocks.map((x, i) => ({ id: `blk-${b.id}-${i}`, title: x.reason, start: `${date} ${x.start}:00`, end: `${date} ${x.end}:00`, resourceId: b.id, color: 'gray', display: 'background' })),
       ...(b.day.length === 0 ? [{ id: `off-${b.id}`, title: 'Não trabalha', start: `${date} 07:00:00`, end: `${date} 22:00:00`, resourceId: b.id, color: 'gray', display: 'background' }] : []),
     ]);
     return [...background, ...appts];
-  }, [data, showClosed, date]);
+  }, [data, showClosed, date, onlyMine]);
 
   async function move({ eventId, newStart, newEnd, resourceId }) {
     const a = data.appointments.find(x => x.id === eventId); if (!a) return;
@@ -86,6 +87,7 @@ export function Agenda({ settings, isAdmin, canWrite, canComanda, go }) {
         <Title order={3} ml="xs">{longDate(date)}</Title>
       </Group>
       <Group gap="xs">
+        {myBarberId && <Switch id="ag-only-mine" size="sm" label="Só a minha agenda" checked={onlyMine} onChange={e => setOnlyMine(e.currentTarget.checked)} />}
         <Switch size="sm" label="Mostrar cancelados e faltas" checked={showClosed} onChange={e => setShowClosed(e.currentTarget.checked)} />
         <Indicator label={data?.waiting} size={18} disabled={!data?.waiting} color="orange">
           <Button id="ag-wait" variant="default" leftSection={<ListTodo size={18} />} onClick={() => setWait(true)}>Fila de espera</Button>

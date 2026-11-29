@@ -21,7 +21,7 @@ node scripts/piloto-personas.mjs /tmp/piloto     # prints, vídeos, resultado.js
 
 | | Antes (0.9.0) | Depois (este PR) |
 |---|---|---|
-| Tarefas que deram certo | 26 de 29 | **28 de 29** |
+| Tarefas que deram certo | 26 de 29 | **29 de 29** |
 | Gorjeta digitada sem clicar "Aplicar" | **Perdida** (pagou R$ 80, gorjeta gravada R$ 0) | Entra sozinha (R$ 90, gorjeta R$ 10) |
 | Datas e horas | Formato americano (12/04/2026, 03:00 PM) | dd/mm/aaaa e 24 h |
 | Cliente sem hora marcada | Comanda "Cliente avulso" sem onde pôr o nome | Campo "Quem é o cliente?" (busca cadastro ou só o nome) |
@@ -30,7 +30,10 @@ node scripts/piloto-personas.mjs /tmp/piloto     # prints, vídeos, resultado.js
 | Fechar caixa | Valores de Pix, débito e crédito sem rótulo | "Pix R$ … · Débito R$ … · Crédito R$ …" |
 | Agenda em notebook (1366 px) | Sempre abre às 08:45, só a manhã aparece | Hoje abre perto da hora atual |
 | Início do barbeiro | Tela em branco | Atalho "Abrir a agenda" |
-| Única falha restante | Bruno não tem onde ver a comissão | (escopo da V2, ver abaixo) |
+| Barbeiro | Vê a agenda de todos, sem comissões | "Só a minha agenda", "Minhas comissões" e atendimentos do dia no Início |
+| Desconto acima do limite / encaixe sem o dono | Recepção travada sem a senha | Libera com motivo; o dono vê em "Liberado sem a sua senha" no Início |
+| Caixa fechado | Só aparece ao receber | Faixa laranja no Início com "Abrir o caixa agora" |
+| Jornada do barbeiro | Dia por dia; dá para salvar sem jornada | "Usar o horário de terça nos outros dias marcados" e aviso de barbeiro sem jornada |
 
 **Travamentos e desempenho:** nenhum travamento nem erro 5xx. Com 1.200 comandas a API responde em 3 a 14 ms, e a tela de relatórios do mês carrega em cerca de 0,5 s. O clique duplo em "Fechar comanda" fechou uma vez só, e o conflito entre duas abas foi detectado sem perder dados.
 
@@ -55,14 +58,21 @@ Não corrigidas (pequenas, ficam para um próximo ajuste):
 - **Barbeiro sem jornada:** dá para salvar sem jornada e não há aviso. Depois ele não aparece livre na agenda e ninguém entende o motivo.
 - **Leitores de tela:** campos obrigatórios são lidos com " *" no nome ("Cliente *").
 
-### Ideias para a V2 (mudam escopo, precisam de decisão)
-1. **Área do barbeiro:** "minha agenda" filtrada e "minhas comissões" (quanto já ganhou no mês). Foi a única tarefa que falhou no piloto e o que o Bruno mais sentiu falta. Hoje o barbeiro vê a agenda de todos e não tem comissões.
-2. **Desconto sem o dono presente:** hoje um desconto acima do limite pede o usuário e a senha do administrador na hora. Sem o Carlos, a Ana trava. Opções:
-   - um limite maior por recepcionista;
-   - um "desconto pendente de aprovação" que o dono libera depois;
-   - um código de autorização pelo WhatsApp.
-3. **Encaixe sem senha do dono:** o mesmo problema do desconto para o encaixe em horário ocupado. Daria para permitir quando o próprio barbeiro aceita.
-4. **Abrir o caixa junto com o login** da primeira pessoa do dia, com o valor de troco sugerido do dia anterior.
+### Segunda rodada (pedido do Victor: "corrige o que os personas acharam")
+Tudo o que estava em "não corrigidas" e em "ideias para a V2" entrou:
+1. **Área do barbeiro.**
+   - O usuário de perfil Barbeiro é ligado ao cadastro do barbeiro (campo "Usuário do barbeiro no sistema"; sem a ligação, vale o mesmo nome).
+   - No Início ele vê os atendimentos dele e quanto tem a receber.
+   - A agenda abre com "Só a minha agenda", e há um menu "Minhas comissões" com o extrato e os últimos acertos.
+2. **Desconto e encaixe sem a senha do dono.**
+   - Nova configuração "Desconto acima do limite e encaixe, sem você por perto". Por padrão, a recepção libera escrevendo um motivo.
+   - Tudo vai para a auditoria e para o quadro "Liberado sem a sua senha" no Início do dono.
+   - O dono pode voltar a exigir a senha.
+3. **Caixa fechado:** faixa laranja no Início da recepção com "Abrir o caixa agora".
+4. **Jornada:** botão "Usar o horário de terça nos outros dias marcados". O barbeiro sem jornada aparece em vermelho na lista, e salvar sem jornada pede confirmação.
+
+Ficou de fora:
+- **Leitores de tela:** campos obrigatórios ainda são lidos com " *" no nome. Isso é do componente de formulário e não atrapalha quem enxerga a tela.
 
 ## O que cada persona sentiu falta
 - **Carlos (dono):** uma forma rápida de dizer "terça a sábado, 9h às 19h, almoço 12h às 13h" de uma vez, porque hoje é dia por dia, e um aviso quando um barbeiro fica sem jornada.

@@ -66,6 +66,15 @@ function ClientPicker({ k, onPick }) {
     onChange={v => { if (!v) return; setQ(''); onPick(v.startsWith('nome:') ? { name: v.slice(5) } : { id: v }); }} />;
 }
 
+/** Sem o dono por perto: libera com motivo (fica na auditoria e aparece no Início do dono). */
+function ReasonBox({ onOk, busy, label }) {
+  const [r, setR] = useState('');
+  return <Group align="flex-end" gap="xs" mb="xs">
+    <TextInput id="appr-reason" size="xs" label="Motivo (o dono vê depois)" placeholder="Ex.: cliente amigo do Carlos" value={r} onChange={e => setR(e.currentTarget.value)} style={{ flex: 1 }} />
+    <Button id="appr-ok" size="xs" color="orange" loading={busy} disabled={!r.trim()} onClick={() => onOk(r.trim())}>{label}</Button>
+  </Group>;
+}
+
 function AdminBox({ onAuth, busy, label }) {
   const [c, setC] = useState({ username: '', password: '' });
   return <Group align="flex-end" gap="xs">
@@ -93,7 +102,7 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
         discount: cur.discount, tipCents: cur.tipCents, tipBarberId: cur.tipBarberId, ...patch, ...(adminAuth ? { adminAuth } : {}) } });
       latest.current = next; onChange(next); setNeedAdmin(null);
     } catch (e) {
-      if (e.code === 'DISCOUNT_NEEDS_ADMIN') setNeedAdmin({ patch, message: e.message });
+      if (e.code === 'DISCOUNT_NEEDS_ADMIN') setNeedAdmin({ patch, message: e.message, byReason: !!e.details?.byReason });
       else if (e.code === 'REVISION_CONFLICT') {
         // Outra tela mexeu nesta comanda: traz a versão atual em vez de pedir para "recarregar".
         try { const fresh = await api(`/api/comandas/${cur.id}`); latest.current = fresh; onChange(fresh); } catch { /* mantém a mensagem abaixo */ }
@@ -165,7 +174,8 @@ function Editor({ k, me, barbers, services, products, cashOpen, onChange, go }) 
               : <MoneyInput id="cmd-disc" label="Desconto" w={130} value={disc.value} onChange={v => setDisc({ ...disc, value: v })} />}
             <Button id="cmd-disc-ok" variant="default" size="sm" onClick={applyDiscount}>Aplicar</Button>
           </Group>
-          {needAdmin && <Alert color="orange" variant="light" title="Precisa do administrador">{needAdmin.message}
+          {needAdmin && <Alert color="orange" variant="light" title={needAdmin.byReason ? 'Desconto acima do limite' : 'Precisa do administrador'}>{needAdmin.message}
+            {needAdmin.byReason && <ReasonBox busy={busy} label="Liberar desconto" onOk={r => save({ ...needAdmin.patch, approvalReason: r })} />}
             <AdminBox busy={busy} label="Autorizar desconto" onAuth={c => save(needAdmin.patch, c)} /></Alert>}
           <Group align="flex-end" gap="xs" wrap="nowrap">
             <MoneyInput id="cmd-tip" label="Gorjeta" w={110} value={tip.value} onChange={v => setTip({ ...tip, value: v })} />

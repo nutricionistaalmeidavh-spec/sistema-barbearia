@@ -14,7 +14,7 @@ export function Settings({ settings, onSaved, canEdit }) {
     e.preventDefault(); if (busy) return;
     setBusy(true); setError('');
     try {
-      const saved = await api('/api/settings', { method: 'PUT', body: { commandId: commandId(), revision: settings.revision, displayName: f.displayName, phone: f.phone, slotMinutes: Number(f.slotMinutes), bufferMinutes: f.bufferMinutes, maxDiscountPct: f.maxDiscountPct, backupKeepDaily: f.backupKeepDaily, defaultCommissionBp: Math.round((Number(f.defaultCommissionBp) || 0)), noShowWarn: Number(f.noShowWarn) || 0, blockNegativeStock: !!f.blockNegativeStock } });
+      const saved = await api('/api/settings', { method: 'PUT', body: { commandId: commandId(), revision: settings.revision, displayName: f.displayName, phone: f.phone, slotMinutes: Number(f.slotMinutes), bufferMinutes: f.bufferMinutes, maxDiscountPct: f.maxDiscountPct, backupKeepDaily: f.backupKeepDaily, defaultCommissionBp: Math.round((Number(f.defaultCommissionBp) || 0)), noShowWarn: Number(f.noShowWarn) || 0, blockNegativeStock: !!f.blockNegativeStock, approvalMode: f.approvalMode } });
       onSaved(saved); notifications.show({ color: 'teal', message: 'Configurações salvas' });
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
@@ -40,6 +40,8 @@ export function Settings({ settings, onSaved, canEdit }) {
       <Title order={4} mt="sm">Segurança e backup</Title>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         <NumberInput id="cfg-discount" label="Desconto máximo sem senha do administrador" suffix="%" min={0} max={100} value={f.maxDiscountPct} onChange={v => set('maxDiscountPct', Number(v) || 0)} disabled={!canEdit} />
+        <Select id="cfg-approval" label="Desconto acima do limite e encaixe, sem você por perto" allowDeselect={false} value={f.approvalMode} onChange={v => set('approvalMode', v)} disabled={!canEdit}
+          data={[{ value: 'reason', label: 'A recepção libera com um motivo (você vê no Início)' }, { value: 'pin', label: 'Sempre pedir a senha do administrador' }]} />
         <NumberInput id="cfg-keep" label="Backups diários guardados" description="Além de 1 por mês nos últimos 12 meses" min={3} max={365} value={f.backupKeepDaily} onChange={v => set('backupKeepDaily', Number(v) || 3)} disabled={!canEdit} />
       </SimpleGrid>
       {error && <Alert color="red" variant="light">{error}</Alert>}

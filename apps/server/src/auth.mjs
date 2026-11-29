@@ -34,6 +34,7 @@ const POLICY = {
   'stock:read': ['admin', 'reception'],
   'stock:write': ['admin'],
   'commission:manage': ['admin'],
+  'commission:own': ['barber'],
   'reports:read': ['admin'],
   'dashboard:read': ['admin', 'reception'],
 };
