@@ -1,5 +1,7 @@
+import { ScrollText } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Paper, Title, Text, Table, Button, Stack, ScrollArea } from '@mantine/core';
+import { PageHeader } from '../kit/ui.jsx';
 import { api, fmtDateTime } from '../api.js';
 
 const LABEL = { FIRST_ACCESS: 'Primeiro acesso', OPERATOR_CREATED: 'Usuário criado', OPERATOR_ENABLED: 'Usuário reativado', OPERATOR_DISABLED: 'Usuário desativado', SETTINGS_UPDATED: 'Configurações alteradas', BACKUP_CREATED: 'Backup manual' };
@@ -12,7 +14,7 @@ export function Audit() {
   const load = async before => { setLoading(true); const r = await api('/api/audit?limit=50' + (before ? '&before=' + encodeURIComponent(before) : '')); setRows(p => before ? [...p, ...r.items] : r.items); setNext(r.next); setLoading(false); };
   useEffect(() => { load(); }, []);
   return <Stack gap="lg">
-    <div><Title order={2}>Auditoria</Title><Text c="dimmed">Quem fez o quê e quando. Não pode ser editada nem apagada.</Text></div>
+    <PageHeader icon={ScrollText} title="Auditoria" text="Quem fez o quê e quando. Não pode ser editada nem apagada." />
     <Paper withBorder><ScrollArea>
       <Table verticalSpacing="sm" horizontalSpacing="md" miw={620}>
         <Table.Thead><Table.Tr><Table.Th>Quando</Table.Th><Table.Th>Quem</Table.Th><Table.Th>O quê</Table.Th><Table.Th>Detalhe</Table.Th></Table.Tr></Table.Thead>

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Paper, Title, Text, Stack, Group, Badge, Button, Textarea, Alert, CopyButton, Code, Progress, SimpleGrid } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { BadgeCheck, Copy, Check, RefreshCw, KeyRound, Download } from 'lucide-react';
+import { BadgeCheck, Copy, Check, RefreshCw, KeyRound, Download, Info } from 'lucide-react';
+import { PageHeader } from '../kit/ui.jsx';
 import { api, fmtDateTime } from '../api.js';
 
 const MODE = { free: ['Edição livre', 'teal'], licensed: ['Licenciado', 'teal'], trial: ['Período de teste', 'artisys'], 'trial-over': ['Teste encerrado', 'red'], expired: ['Licença vencida', 'red'] };
@@ -44,7 +45,7 @@ export function Sobre({ license, reloadLicense, canEdit, update }) {
     catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   return <Stack gap="lg">
-    <div><Title order={2}>Sobre e licença</Title><Text c="dimmed">Versão do sistema, licença desta instalação e atualizações.</Text></div>
+    <PageHeader icon={Info} title="Sobre e licença" text="Versão do sistema, licença desta instalação e atualizações." />
     <SimpleGrid cols={{ base: 1, md: 2 }}>
       <Paper withBorder p="lg"><Stack gap="xs">
         <Group justify="space-between"><Title order={4}>Nexus Barber {license.version}</Title><Badge size="lg" variant="light" color={color}>{label}</Badge></Group>

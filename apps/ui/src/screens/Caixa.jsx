@@ -3,6 +3,7 @@ import { Paper, Group, Button, Text, Badge, Stack, Table, Modal, Textarea, Alert
 import { notifications } from '@mantine/notifications';
 import { Lock, LockOpen, ArrowDownCircle, ArrowUpCircle, Banknote, QrCode, CreditCard, Wallet, Receipt } from 'lucide-react';
 import { api, commandId, fmtDateTime } from '../api.js';
+import { Kpi } from '../kit/ui.jsx';
 import { MoneyInput, PageHeader, brl, toCents } from '../kit/fields.jsx';
 
 const METHOD = { cash: ['Dinheiro', Banknote], pix: ['Pix', QrCode], debit: ['Débito', CreditCard], credit: ['Crédito', CreditCard], other: ['Outro', Wallet] };
@@ -33,7 +34,7 @@ export function Caixa({ canHistory }) {
   if (cur === undefined) return null;
   const diff = closing && closing.counted !== '' ? (toCents(closing.counted) ?? 0) - cur.expected.cash : null;
   return <Stack gap="lg">
-    <PageHeader title="Caixa" text="Abertura, sangria, suprimento e fechamento com conferência do dinheiro.">
+    <PageHeader icon={Banknote} title="Caixa" text="Abertura, sangria, suprimento e fechamento com conferência do dinheiro.">
       {cur && <>
         <Button id="cx-supply" variant="default" leftSection={<ArrowDownCircle size={18} />} onClick={() => setMov({ kind: 'supply', amount: '', reason: '' })}>Suprimento</Button>
         <Button id="cx-withdraw" variant="default" leftSection={<ArrowUpCircle size={18} />} onClick={() => setMov({ kind: 'withdrawal', amount: '', reason: '' })}>Sangria</Button>
@@ -49,11 +50,9 @@ export function Caixa({ canHistory }) {
     </Group>{error && <Alert color="red" variant="light" mt="md">{error}</Alert>}</Paper>}
 
     {cur && <>
-      <Text c="dimmed" size="sm">Aberto por {cur.openedBy} em {fmtDateTime(cur.openedAt)} com troco de {brl(cur.openingCents)}</Text>
+      <Group gap={8}><Badge variant="dot" color="teal" size="lg">Aberto</Badge><Text c="dimmed" size="sm">{cur.openedBy} · {fmtDateTime(cur.openedAt)} · troco {brl(cur.openingCents)}</Text></Group>
       <SimpleGrid cols={{ base: 2, md: 4 }}>
-        {['cash', 'pix', 'debit', 'credit'].map(m => { const [label, Icon] = METHOD[m]; return <Paper key={m} withBorder p="md">
-          <Group gap={6}><Icon size={16} color="#64748b" /><Text size="sm" c="dimmed">{label}{m === 'cash' ? ' na gaveta' : ''}</Text></Group>
-          <Text size="xl" fw={800} className="mono">{brl(cur.expected[m] ?? 0)}</Text></Paper>; })}
+        {['cash', 'pix', 'debit', 'credit'].map(m => { const [label, Icon] = METHOD[m]; return <Kpi key={m} label={label + (m === 'cash' ? ' na gaveta' : '')} cents={cur.expected[m] ?? 0} icon={Icon} tone={{ cash: 'green', pix: 'brand', debit: 'blue', credit: 'violet' }[m]} />; })}
       </SimpleGrid>
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat label="Comandas fechadas" value={cur.sales.count} /><Stat label="Faturamento" value={brl(cur.sales.totalCents - cur.sales.refundedCents)} />
@@ -106,4 +105,4 @@ export function Caixa({ canHistory }) {
     </Modal>
   </Stack>;
 }
-const Stat = ({ label, value }) => <Paper withBorder p="sm"><Text size="xs" c="dimmed">{label}</Text><Text fw={700} size="lg">{value}</Text></Paper>;
+const Stat = ({ label, value }) => <Paper withBorder p="sm" className="kpi"><Text size="xs" c="dimmed">{label}</Text><Text fw={700} size="lg" className="mono">{value}</Text></Paper>;

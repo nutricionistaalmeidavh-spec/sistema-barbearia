@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Paper, Title, Text, Table, Badge, Button, Group, Stack, Modal, TextInput, PasswordInput, Select, Switch, Alert, ScrollArea } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { UserPlus } from 'lucide-react';
+import { UserPlus, Users as UsersIcon } from 'lucide-react';
+import { PageHeader } from '../kit/ui.jsx';
 import { api, commandId } from '../api.js';
 
 const ROLE_HELP = { admin: 'Tudo, inclusive configurações e backup', reception: 'Agenda, clientes, comandas e caixa', barber: 'Própria agenda e comissões (V2)' };
@@ -24,7 +25,7 @@ export function Users({ me, roles }) {
   }
   return <Stack gap="lg">
     <Group justify="space-between" align="flex-end">
-      <div><Title order={2}>Usuários</Title><Text c="dimmed">Quem pode entrar no sistema e o que cada um pode fazer.</Text></div>
+      <PageHeader icon={UsersIcon} title="Usuários" text="Quem pode entrar no sistema e o que cada um pode fazer." />
       <Button leftSection={<UserPlus size={18} />} onClick={() => { setError(''); setOpen(true); }}>Novo usuário</Button>
     </Group>
     <Paper withBorder><ScrollArea>

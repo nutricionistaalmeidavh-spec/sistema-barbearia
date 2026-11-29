@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Paper, Text, Table, Badge, Button, Group, Stack, Modal, TextInput, Textarea, Switch, Alert, ScrollArea, ActionIcon, Tooltip, FileButton, SegmentedControl } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { UserPlus, Search, MessageCircle, Upload, FileSpreadsheet } from 'lucide-react';
+import { UserPlus, Search, MessageCircle, Upload, FileSpreadsheet, Contact } from 'lucide-react';
 import { DateField } from '../kit/datetime.jsx';
 import { api, commandId } from '../api.js';
 import { PageHeader, ActiveBadge } from '../kit/fields.jsx';
@@ -74,7 +74,7 @@ export function Clients() {
   const STATUS = { ok: ['teal', 'entra'], duplicate: ['orange', 'já existe'], error: ['red', 'erro'] };
 
   return <Stack gap="lg">
-    <PageHeader title="Clientes" text="Para cadastrar basta nome e celular. A busca aceita nome sem acento ou parte do número.">
+    <PageHeader icon={Contact} title="Clientes" text="Para cadastrar basta nome e celular. A busca aceita nome sem acento ou parte do número.">
       <FileButton onChange={pickFile} accept=".csv,text/csv">{p => <Button {...p} id="cli-import" variant="default" leftSection={<Upload size={18} />} loading={busy && !edit}>Importar planilha</Button>}</FileButton>
       <Button id="cli-new" leftSection={<UserPlus size={18} />} onClick={() => open(null)}>Novo cliente</Button>
     </PageHeader>

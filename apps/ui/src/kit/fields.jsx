@@ -1,5 +1,5 @@
 /** Campos e utilidades comuns dos cadastros. Dinheiro sempre em centavos, percentual em pontos-base. */
-import { NumberInput, Group, Title, Text, Badge } from '@mantine/core';
+import { NumberInput, Badge } from '@mantine/core';
 import { formatBRL } from '../../../../packages/domain/src/money.mjs';
 
 export const brl = c => (c === null || c === undefined) ? '—' : formatBRL(c);
@@ -15,12 +15,7 @@ export function MoneyInput(props) {
 export function PercentInput(props) {
   return <NumberInput suffix="%" decimalSeparator="," decimalScale={2} min={0} max={100} hideControls {...props} />;
 }
-export function PageHeader({ title, text, children }) {
-  return <Group justify="space-between" align="flex-end">
-    <div><Title order={2}>{title}</Title>{text && <Text c="dimmed">{text}</Text>}</div>
-    {children && <Group gap="sm">{children}</Group>}
-  </Group>;
-}
+export { PageHeader } from './ui.jsx';
 export function ActiveBadge({ active }) {
   return active ? null : <Badge size="xs" color="gray" variant="light" ml="xs">inativo</Badge>;
 }

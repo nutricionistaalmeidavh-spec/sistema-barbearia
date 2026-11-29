@@ -3,7 +3,7 @@ import { Paper, Group, Button, ActionIcon, Text, Badge, Stack, Drawer, Switch, T
 import { ResourcesDayView } from '@mantine/schedule';
 import { DatePickerInput } from '@mantine/dates';
 import { notifications } from '@mantine/notifications';
-import { ChevronLeft, ChevronRight, Plus, ListTodo, MessageCircle, CalendarClock, UserCheck, Scissors, CheckCircle2, XCircle, UserX, Undo2, Pencil, Trash2, AlertTriangle, ReceiptText } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, ListTodo, MessageCircle, CalendarClock, UserCheck, Scissors, CheckCircle2, XCircle, UserX, Undo2, Pencil, Trash2, AlertTriangle, ReceiptText, CircleHelp } from 'lucide-react';
 import { DateField } from '../kit/datetime.jsx';
 import { api, commandId } from '../api.js';
 import { brl } from '../kit/fields.jsx';
@@ -101,7 +101,7 @@ export function Agenda({ settings, isAdmin, canWrite, canComanda, myBarberId, go
       {counts.in_service > 0 && <Badge color="artisys" variant="light" size="lg">{counts.in_service} na cadeira</Badge>}
       {counts.done > 0 && <Badge color="gray" variant="light" size="lg">{counts.done} concluídos</Badge>}
       {counts.no_show > 0 && <Badge color="red" variant="light" size="lg">{counts.no_show} faltas</Badge>}
-      <Text size="sm" c="dimmed" ml="auto">Clique num horário vazio para agendar · arraste para remarcar ou trocar de barbeiro</Text>
+      <Tooltip label="Clique num horário vazio para agendar. Arraste para remarcar ou trocar de barbeiro." multiline w={260} withArrow><ActionIcon variant="subtle" color="gray" radius="xl" ml="auto" aria-label="Como usar a agenda"><CircleHelp size={18} /></ActionIcon></Tooltip>
     </Group>}
     {error && <Alert color="red" variant="light">{error}</Alert>}
     {data && data.barbers.length === 0 && <Paper withBorder p="xl"><Text ta="center" c="dimmed">Cadastre os barbeiros (com a jornada) para montar a agenda.</Text></Paper>}

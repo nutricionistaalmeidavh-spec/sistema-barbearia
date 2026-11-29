@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Paper, Text, Table, Badge, Button, Group, Stack, SimpleGrid, Title, SegmentedControl, ScrollArea, Tooltip, Box, Grid } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet, ChartColumn, Wallet, Receipt, Percent, ReceiptText } from 'lucide-react';
 import { api } from '../api.js';
 import { PageHeader, brl } from '../kit/fields.jsx';
 import { Kpi } from './Estoque.jsx';
@@ -41,7 +41,7 @@ export function Relatorios() {
   }
 
   return <Stack gap="lg">
-    <PageHeader title="Relatórios" text="Faturamento das comandas fechadas (estornos saem; gorjetas ficam à parte, porque são dos barbeiros).">
+    <PageHeader icon={ChartColumn} title="Relatórios" text="Faturamento das comandas fechadas (estornos saem; gorjetas ficam à parte, porque são dos barbeiros).">
       <Button id="rp-csv" variant="default" leftSection={<FileSpreadsheet size={18} />} onClick={exportAll}>Exportar para Excel (CSV)</Button>
     </PageHeader>
     <Group align="flex-end">
@@ -50,18 +50,18 @@ export function Relatorios() {
       <Text c="dimmed" size="sm" pb={6}>{br(r.from)} a {br(r.to)}</Text>
     </Group>
     <SimpleGrid cols={{ base: 2, md: 4 }}>
-      <Kpi label="Faturamento" value={brl(r.totals.revenueCents)} hint={`Serviços ${brl(r.totals.servicesCents)} · produtos ${brl(r.totals.productsCents)}`} />
-      <Kpi label="Comandas" value={r.totals.comandas} hint={r.totals.refunds ? `${r.totals.refunds} estornada(s): ${brl(r.totals.refundedCents)}` : 'nenhum estorno'} />
-      <Kpi label="Ticket médio" value={brl(r.totals.averageTicketCents)} hint={`Descontos dados: ${brl(r.totals.discountsCents)}`} />
-      <Kpi label="Comissões geradas" value={brl(r.totals.commissionCents)} hint={`Gorjetas: ${brl(r.totals.tipsCents)}`} />
+      <Kpi label="Faturamento" cents={r.totals.revenueCents} icon={Wallet} tone="green" hint={`Serviços ${brl(r.totals.servicesCents)} · produtos ${brl(r.totals.productsCents)}`} />
+      <Kpi label="Comandas" count={r.totals.comandas} icon={ReceiptText} tone="blue" hint={r.totals.refunds ? `${r.totals.refunds} estornada(s): ${brl(r.totals.refundedCents)}` : null} />
+      <Kpi label="Ticket médio" cents={r.totals.averageTicketCents} icon={Receipt} tone="brand" hint={r.totals.discountsCents ? `Descontos: ${brl(r.totals.discountsCents)}` : null} />
+      <Kpi label="Comissões geradas" cents={r.totals.commissionCents} icon={Percent} tone="violet" hint={`Gorjetas: ${brl(r.totals.tipsCents)}`} />
     </SimpleGrid>
 
     <Paper withBorder p="md">
       <Title order={5} mb="sm">Faturamento por dia</Title>
-      <ScrollArea><Group gap={4} align="flex-end" h={180} wrap="nowrap" miw={r.byDay.length * 22}>
+      <ScrollArea><Group gap={6} align="flex-end" h={200} wrap="nowrap" miw={r.byDay.length * 22} key={tag}>
         {r.byDay.map(d => <Tooltip key={d.day} label={`${br(d.day)}: ${brl(d.revenueCents)} · ${d.comandas} comanda(s)`} withArrow>
-          <Stack gap={2} align="center" style={{ flex: 1, minWidth: 16 }}>
-            <Box w="100%" h={Math.max(2, Math.round(d.revenueCents / max * 150))} bg={d.revenueCents ? 'artisys.6' : 'gray.2'} style={{ borderRadius: '4px 4px 0 0' }} />
+          <Stack gap={4} align="center" style={{ flex: 1, minWidth: 16 }}>
+            <Box className={d.revenueCents ? 'chart-bar' : 'chart-bar empty'} w="100%" maw={44} h={Math.max(3, Math.round(d.revenueCents / max * 170))} />
             <Text size="10px" c="dimmed">{d.day.slice(8)}</Text>
           </Stack></Tooltip>)}
       </Group></ScrollArea>
@@ -78,7 +78,7 @@ export function Relatorios() {
         <Title order={5} mb="xs">Formas de pagamento</Title>
         <Stack gap="xs">{r.byMethod.map(m => <div key={m.method}>
           <Group justify="space-between"><Text size="sm">{m.label}</Text><Text size="sm" className="mono">{brl(m.amountCents)}</Text></Group>
-          <Box h={8} bg="gray.1" style={{ borderRadius: 4 }}><Box h={8} w={`${Math.round(m.amountCents / maxM * 100)}%`} bg="artisys.6" style={{ borderRadius: 4 }} /></Box>
+          <Box h={8} className="chart-track"><Box h={8} className="chart-bar-h" w={`${Math.round(m.amountCents / maxM * 100)}%`} /></Box>
         </div>)}</Stack>
         {!r.byMethod.length && <Text c="dimmed" size="sm">Sem recebimentos no período.</Text>}
       </Paper></Grid.Col>
@@ -87,7 +87,7 @@ export function Relatorios() {
     <Paper withBorder p="md">
       <Title order={5} mb="xs">Serviços e produtos mais vendidos</Title>
       <Table verticalSpacing={6}><Table.Thead><Table.Tr><Table.Th>Item</Table.Th><Table.Th>Tipo</Table.Th><Table.Th ta="right">Quantidade</Table.Th><Table.Th ta="right">Vendas</Table.Th></Table.Tr></Table.Thead>
-        <Table.Tbody>{r.byItem.slice(0, 15).map(i => <Table.Tr key={i.kind + i.refId}><Table.Td fw={500}>{i.name}</Table.Td><Table.Td><Badge variant="light" color={i.kind === 'service' ? 'artisys' : 'grape'}>{i.kind === 'service' ? 'Serviço' : 'Produto'}</Badge></Table.Td><Table.Td ta="right">{i.qty}</Table.Td><Table.Td ta="right" className="mono">{brl(i.revenueCents)}</Table.Td></Table.Tr>)}</Table.Tbody></Table>
+        <Table.Tbody>{r.byItem.slice(0, 15).map(i => <Table.Tr key={i.kind + i.refId}><Table.Td fw={500}>{i.name}</Table.Td><Table.Td><Badge variant="light" color={i.kind === 'service' ? 'blue' : 'grape'}>{i.kind === 'service' ? 'Serviço' : 'Produto'}</Badge></Table.Td><Table.Td ta="right">{i.qty}</Table.Td><Table.Td ta="right" className="mono">{brl(i.revenueCents)}</Table.Td></Table.Tr>)}</Table.Tbody></Table>
     </Paper>
   </Stack>;
 }
