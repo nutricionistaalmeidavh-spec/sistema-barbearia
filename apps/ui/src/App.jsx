@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { AppShell, Burger, Group, NavLink, Text, Button, Loader, Center, Avatar, Menu, Alert } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { AppShell, Burger, Group, Text, Button, Loader, Center, Avatar, Alert, ActionIcon, Tooltip, ScrollArea, UnstyledButton } from '@mantine/core';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut, Scissors, ClipboardList, Package, Contact, CalendarDays, ReceiptText, Banknote, Boxes, Percent, ChartColumn, Info } from 'lucide-react';
 import { api } from './api.js';
 import { Brand } from './Brand.jsx';
@@ -22,31 +22,31 @@ import { Comissoes } from './screens/Comissoes.jsx';
 import { Relatorios } from './screens/Relatorios.jsx';
 import { Sobre, useUpdate } from './screens/Sobre.jsx';
 
-// Só aparece no menu o que já funciona e o que o perfil pode usar.
+// Só aparece no menu o que já funciona e o que o perfil pode usar. Agrupado pelo uso: o dia a dia em cima.
 const NAV = [
-  { id: 'home', label: 'Início', icon: HomeIcon },
-  { id: 'agenda', label: 'Agenda', icon: CalendarDays, perm: 'agenda:read' },
-  { id: 'comandas', label: 'Comandas', icon: ReceiptText, perm: 'comanda:write' },
-  { id: 'caixa', label: 'Caixa', icon: Banknote, perm: 'cash:operate' },
-  { id: 'estoque', label: 'Estoque', icon: Boxes, perm: 'stock:read' },
-  { id: 'comissoes', label: 'Comissões', icon: Percent, perm: 'commission:manage' },
-  { id: 'relatorios', label: 'Relatórios', icon: ChartColumn, perm: 'reports:read' },
-  { id: 'clients', label: 'Clientes', icon: Contact, perm: 'clients:read' },
-  { id: 'barbers', label: 'Barbeiros', icon: Scissors, perm: 'catalog:read' },
-  { id: 'services', label: 'Serviços', icon: ClipboardList, perm: 'catalog:read' },
-  { id: 'products', label: 'Produtos', icon: Package, perm: 'catalog:read' },
-  { id: 'settings', label: 'Configurações', icon: SettingsIcon, perm: 'settings:read' },
-  { id: 'users', label: 'Usuários', icon: UsersIcon, perm: 'operators:manage' },
-  { id: 'backup', label: 'Backup', icon: DatabaseBackup, perm: 'backup:manage' },
-  { id: 'audit', label: 'Auditoria', icon: ScrollText, perm: 'audit:read' },
-  { id: 'sobre', label: 'Sobre e licença', icon: Info },
+  { id: 'home', label: 'Início', icon: HomeIcon, group: 'Dia a dia' },
+  { id: 'agenda', label: 'Agenda', icon: CalendarDays, perm: 'agenda:read', group: 'Dia a dia' },
+  { id: 'comandas', label: 'Comandas', icon: ReceiptText, perm: 'comanda:write', group: 'Dia a dia' },
+  { id: 'caixa', label: 'Caixa', icon: Banknote, perm: 'cash:operate', group: 'Dia a dia' },
+  { id: 'estoque', label: 'Estoque', icon: Boxes, perm: 'stock:read', group: 'Gestão' },
+  { id: 'comissoes', label: 'Comissões', icon: Percent, perm: 'commission:manage', group: 'Gestão' },
+  { id: 'relatorios', label: 'Relatórios', icon: ChartColumn, perm: 'reports:read', group: 'Gestão' },
+  { id: 'clients', label: 'Clientes', icon: Contact, perm: 'clients:read', group: 'Cadastros' },
+  { id: 'barbers', label: 'Barbeiros', icon: Scissors, perm: 'catalog:read', group: 'Cadastros' },
+  { id: 'services', label: 'Serviços', icon: ClipboardList, perm: 'catalog:read', group: 'Cadastros' },
+  { id: 'products', label: 'Produtos', icon: Package, perm: 'catalog:read', group: 'Cadastros' },
+  { id: 'settings', label: 'Configurações', icon: SettingsIcon, perm: 'settings:read', group: 'Sistema' },
+  { id: 'users', label: 'Usuários', icon: UsersIcon, perm: 'operators:manage', group: 'Sistema' },
+  { id: 'backup', label: 'Backup', icon: DatabaseBackup, perm: 'backup:manage', group: 'Sistema' },
+  { id: 'audit', label: 'Auditoria', icon: ScrollText, perm: 'audit:read', group: 'Sistema' },
+  { id: 'sobre', label: 'Sobre e licença', icon: Info, group: 'Sistema' },
 ];
 const pageFromHash = () => (location.hash || '#home').slice(1);
 const [pageOf, subOf] = [h => h.split('/')[0], h => h.split('/')[1] ?? null];
 
 export default function App() {
   const [status, setStatus] = useState(null), [settings, setSettings] = useState(null), [backup, setBackup] = useState(null);
-  const [page, setPage] = useState(pageFromHash()), [opened, { toggle, close }] = useDisclosure();
+  const [page, setPage] = useState(pageFromHash()), [opened, { toggle, close }] = useDisclosure(), mobile = useMediaQuery('(max-width: 48em)');
   const refresh = useCallback(() => api('/api/auth/status').then(setStatus).catch(() => setStatus({ offline: true })), []);
   useEffect(() => { refresh(); const h = () => setPage(pageFromHash()); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, [refresh]);
   const can = p => status?.permissions?.includes(p);
@@ -65,19 +65,29 @@ export default function App() {
   const nav = NAV.filter(n => !n.perm || can(n.perm));
   const current = nav.some(n => n.id === pageOf(page)) ? pageOf(page) : 'home';
   const u = status.user;
-  return <AppShell header={{ height: 60 }} navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: !opened } }} padding="lg">
-    <AppShell.Header px="md"><Group h="100%" justify="space-between">
-      <Group gap="sm"><Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Abrir menu" /><Brand shop={settings?.displayName} /></Group>
-      <Menu position="bottom-end" withArrow>
-        <Menu.Target><Button variant="subtle" color="dark" leftSection={<Avatar size="sm" color="artisys" name={u.displayName} />}>{u.displayName}</Button></Menu.Target>
-        <Menu.Dropdown><Menu.Label>{status.roles[u.role]}</Menu.Label><Menu.Item leftSection={<LogOut size={16} />} onClick={logout}>Sair</Menu.Item></Menu.Dropdown>
-      </Menu>
+  const groups = [...new Set(nav.map(n => n.group))];
+  return <AppShell header={{ height: 56, collapsed: !mobile }} navbar={{ width: 248, breakpoint: 'sm', collapsed: { mobile: !opened } }} padding="xl">
+    <AppShell.Header px="md" className="nb-topbar"><Group h="100%" gap="sm">
+      <Burger opened={opened} onClick={toggle} size="sm" color="currentColor" aria-label="Abrir menu" /><Brand shop={settings?.displayName} />
     </Group></AppShell.Header>
-    <AppShell.Navbar p="sm">
-      {nav.map(n => <NavLink key={n.id} label={n.label} leftSection={<n.icon size={18} />} active={current === n.id} className={current === n.id ? 'nav-active' : ''} onClick={() => go(n.id)} style={{ borderRadius: 8 }} />)}
-      <Text size="xs" c="dimmed" mt="auto" p="xs">Não fiscal · dados locais</Text>
+    <AppShell.Navbar className="nb-side">
+      <div className="nb-side-brand"><Brand shop={settings?.displayName} /></div>
+      <ScrollArea className="nb-side-scroll" scrollbarSize={6}>
+        {groups.map(g => <div key={g} className="nb-group">
+          <div className="nb-group-label">{g}</div>
+          {nav.filter(n => n.group === g).map(n => <UnstyledButton key={n.id} className="nb-nav" data-active={current === n.id || undefined} aria-current={current === n.id ? 'page' : undefined} onClick={() => go(n.id)}>
+            <n.icon size={18} strokeWidth={current === n.id ? 2.3 : 1.9} /><span>{n.label}</span>
+          </UnstyledButton>)}
+        </div>)}
+      </ScrollArea>
+      <div className="nb-user">
+        <Avatar size={34} radius="xl" className="nb-avatar" name={u.displayName} />
+        <div style={{ minWidth: 0, flex: 1 }}><Text size="sm" fw={600} truncate>{u.displayName}</Text><Text size="xs" className="nb-muted" truncate>{status.roles[u.role]}</Text></div>
+        <Tooltip label="Sair" withArrow><ActionIcon variant="subtle" className="nb-logout" onClick={logout} aria-label="Sair"><LogOut size={18} /></ActionIcon></Tooltip>
+      </div>
     </AppShell.Navbar>
-    <AppShell.Main style={{ maxWidth: current === 'agenda' ? 'none' : 1240 }}>
+    <AppShell.Main style={{ maxWidth: current === 'agenda' ? 'none' : 1320 }}>
+      <div key={current} className="page-enter">
       {license && !license.licensed && current !== 'sobre' && <Alert id="lic-banner" color="red" variant="light" mb="md" title="Sistema só para consulta">{license.message} <Button size="xs" variant="subtle" onClick={() => go('sobre')}>Ativar a licença</Button></Alert>}
       {license?.mode === 'trial' && license.daysLeft <= 5 && current !== 'sobre' && <Alert color="artisys" variant="light" mb="md">Faltam {license.daysLeft} dia(s) do período de teste. <Button size="xs" variant="subtle" onClick={() => go('sobre')}>Ativar a licença</Button></Alert>}
       {update?.status === 'ready' && current !== 'sobre' && <Alert id="up-banner" color="teal" variant="light" mb="md" title={`Versão ${update.version} pronta`}>Instala sozinha ao fechar o sistema. <Button size="xs" variant="subtle" onClick={() => window.nexusDesktop.installUpdate()}>Reiniciar e atualizar agora</Button></Alert>}
@@ -97,6 +107,7 @@ export default function App() {
       {current === 'backup' && <Backup backup={backup} reload={loadBackup} />}
       {current === 'audit' && <Audit />}
       {current === 'sobre' && <Sobre license={license} reloadLicense={loadLicense} canEdit={can('settings:write')} update={update} />}
+      </div>
     </AppShell.Main>
   </AppShell>;
 }

@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Paper, Title, Text, Stack, Group, Badge, Alert, Button, SimpleGrid, List, ColorSwatch, Anchor } from '@mantine/core';
-import { CalendarDays, Package, Banknote, Percent } from 'lucide-react';
+import { Paper, Title, Text, Stack, Group, Badge, Alert, Button, SimpleGrid, List, Anchor, Progress, Avatar } from '@mantine/core';
+import { CalendarDays, Package, Banknote, Percent, Wallet, Receipt, Users2, CalendarRange, TrendingUp, ArrowRight, Scissors, PackageCheck, CalendarCheck } from 'lucide-react';
 import { api, fmtDateTime } from '../api.js';
 import { brl } from '../kit/fields.jsx';
-import { Kpi } from './Estoque.jsx';
+import { Kpi, Empty } from '../kit/ui.jsx';
 
 const STATUS = { scheduled: ['agendado', 'gray'], confirmed: ['confirmado', 'blue'], arrived: ['chegou', 'teal'] };
 
@@ -13,50 +13,56 @@ export function Home({ user, settings, backup, go, can }) {
   const stale = backup && (!backup.lastBackupAt || Date.now() - new Date(backup.lastBackupAt) > 2 * 864e5);
   const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   return <Stack gap="lg">
-    <div><Title order={2}>Olá, {user.displayName.split(' ')[0]}</Title><Text c="dimmed">{settings?.displayName} · {today}</Text></div>
+    <div><Title order={2}>Olá, {user.displayName.split(' ')[0]}</Title><Text c="dimmed">{today[0].toUpperCase() + today.slice(1)}</Text></div>
     {can('backup:manage') && stale && <Alert color="orange" variant="light" title="Backup atrasado">
-      {backup.lastBackupAt ? `O último backup foi em ${fmtDateTime(backup.lastBackupAt)}.` : 'Ainda não há nenhum backup.'} <Button size="xs" variant="subtle" onClick={() => go('backup')}>Fazer agora</Button>
+      {backup.lastBackupAt ? `Último: ${fmtDateTime(backup.lastBackupAt)}.` : 'Nenhum backup ainda.'} <Button size="xs" variant="subtle" onClick={() => go('backup')}>Fazer agora</Button>
     </Alert>}
 
     {d && <>
       <SimpleGrid cols={{ base: 2, md: 4 }}>
-        <Kpi label="Faturamento de hoje" value={brl(d.sales.revenueCents)} hint={`${d.sales.comandas} comanda(s) · gorjetas ${brl(d.sales.tipsCents)}`} />
-        <Kpi label="Ticket médio" value={brl(d.sales.averageTicketCents)} hint={d.sales.refunds ? `${d.sales.refunds} estorno(s)` : 'sem estornos'} />
-        <Kpi label="Atendimentos" value={`${d.agenda.done} de ${d.agenda.total}`} hint={`${d.agenda.inService} em atendimento · ${d.agenda.waiting} por vir${d.agenda.noShow ? ` · ${d.agenda.noShow} falta(s)` : ''}`} />
-        <Paper withBorder p="md"><Text size="sm" c="dimmed">Caixa</Text>
-          {d.cash.open ? <><Text fw={800} size="xl">{brl(d.cash.cashCents)}</Text><Text size="xs" c="dimmed">em dinheiro na gaveta</Text></>
-            : <><Text fw={800} size="xl" c="orange.8">Fechado</Text><Anchor size="xs" onClick={() => go('caixa')}>Abrir o caixa</Anchor></>}</Paper>
+        <Kpi label="Faturamento hoje" cents={d.sales.revenueCents} icon={Wallet} tone="green" hint={`${d.sales.comandas} comandas${d.sales.tipsCents ? ` · gorjetas ${brl(d.sales.tipsCents)}` : ''}`} />
+        <Kpi label="Ticket médio" cents={d.sales.averageTicketCents} icon={Receipt} tone="blue" hint={d.sales.refunds ? `${d.sales.refunds} estorno(s)` : null} />
+        <Kpi label="Atendimentos" value={<>{d.agenda.done}<Text span c="dimmed" fw={600} fz={18}> / {d.agenda.total}</Text></>} icon={Users2} tone="violet"
+          hint={<><Progress value={d.agenda.total ? d.agenda.done / d.agenda.total * 100 : 0} size={5} radius="xl" color="violet" mt={6} mb={6} transitionDuration={700} />{d.agenda.inService} na cadeira · {d.agenda.waiting} por vir{d.agenda.noShow ? ` · ${d.agenda.noShow} falta(s)` : ''}</>} />
+        {d.cash.open ? <Kpi label="Caixa" cents={d.cash.cashCents} icon={Banknote} tone="orange" hint="em dinheiro" onClick={() => go('caixa')} />
+          : <Kpi label="Caixa" value="Fechado" color="orange.8" icon={Banknote} tone="orange" hint={<Anchor size="xs" component="span">Abrir o caixa</Anchor>} onClick={() => go('caixa')} />}
       </SimpleGrid>
       {d.month && <SimpleGrid cols={{ base: 2, md: 4 }}>
-        <Kpi label="Faturamento do mês" value={brl(d.month.revenueCents)} hint={`${d.month.comandas} comandas`} />
-        <Kpi label="Ticket médio do mês" value={brl(d.month.averageTicketCents)} />
-        <Kpi label="Comissões pendentes" value={brl(d.pendingCommissionCents)} hint={<Anchor size="xs" onClick={() => go('comissoes')}>Ver comissões</Anchor>} />
-        <Kpi label="Produtos para repor" value={d.lowStock.length} color={d.lowStock.length ? 'orange.8' : undefined} hint={<Anchor size="xs" onClick={() => go('estoque')}>Ver estoque</Anchor>} />
+        <Kpi label="Faturamento do mês" cents={d.month.revenueCents} icon={TrendingUp} tone="brand" hint={`${d.month.comandas} comandas`} />
+        <Kpi label="Ticket médio do mês" cents={d.month.averageTicketCents} icon={CalendarRange} tone="blue" />
+        <Kpi label="Comissões a pagar" cents={d.pendingCommissionCents} icon={Percent} tone="violet" onClick={() => go('comissoes')} hint={<Group gap={4} component="span">Ver <ArrowRight size={12} /></Group>} />
+        <Kpi label="Produtos para repor" count={d.lowStock.length} color={d.lowStock.length ? 'orange.8' : undefined} icon={Package} tone={d.lowStock.length ? 'red' : 'green'} onClick={() => go('estoque')} hint={<Group gap={4} component="span">Ver <ArrowRight size={12} /></Group>} />
       </SimpleGrid>}
       <SimpleGrid cols={{ base: 1, lg: 3 }}>
         <Paper withBorder p="md">
-          <Group gap={6} mb="xs"><CalendarDays size={18} /><Title order={5}>Próximos atendimentos</Title></Group>
-          {d.agenda.next.length ? <Stack gap={6}>{d.agenda.next.map(a => <Group key={a.id} justify="space-between" wrap="nowrap">
-            <Group gap={8} wrap="nowrap" style={{ minWidth: 0 }}><Text fw={700} className="mono">{a.start}</Text><ColorSwatch color={a.color} size={10} style={{ flex: 'none' }} /><div style={{ minWidth: 0 }}><Text size="sm" fw={500} truncate>{a.client}</Text><Text size="xs" c="dimmed">{a.barber}</Text></div></Group>
-            <Badge size="xs" variant="light" color={STATUS[a.status]?.[1]} style={{ flex: 'none' }}>{STATUS[a.status]?.[0]}</Badge></Group>)}</Stack>
-            : <Text size="sm" c="dimmed">Nada mais na agenda de hoje.</Text>}
-          <Button variant="subtle" size="xs" mt="xs" onClick={() => go('agenda')}>Abrir a agenda</Button>
+          <Group justify="space-between" mb="sm"><Title order={5} className="section-title"><CalendarDays size={18} />Próximos</Title>
+            <Button variant="subtle" size="compact-sm" rightSection={<ArrowRight size={14} />} onClick={() => go('agenda')}>Agenda</Button></Group>
+          {d.agenda.next.length ? <Stack gap={10}>{d.agenda.next.map(a => <Group key={a.id} justify="space-between" wrap="nowrap">
+            <Group gap={10} wrap="nowrap" style={{ minWidth: 0 }}><Text fw={700} className="mono" w={44}>{a.start}</Text>
+              <span style={{ width: 4, alignSelf: 'stretch', borderRadius: 4, background: a.color, flex: 'none' }} />
+              <div style={{ minWidth: 0 }}><Text size="sm" fw={600} truncate>{a.client}</Text><Text size="xs" c="dimmed">{a.barber}</Text></div></Group>
+            <Badge size="sm" variant="light" color={STATUS[a.status]?.[1]} style={{ flex: 'none' }}>{STATUS[a.status]?.[0]}</Badge></Group>)}</Stack>
+            : <Empty icon={CalendarCheck} text="Agenda de hoje concluída." />}
         </Paper>
         <Paper withBorder p="md">
-          <Group gap={6} mb="xs"><Percent size={18} /><Title order={5}>Hoje por barbeiro</Title></Group>
-          {d.byBarber.length ? <Stack gap={8}>{d.byBarber.map(b => <Group key={b.barberId} justify="space-between" wrap="nowrap">
-            <div><Text size="sm" fw={600}>{b.name}</Text><Text size="xs" c="dimmed">{b.services} serviço(s){b.products ? ` · ${b.products} produto(s)` : ''}</Text></div>
-            <div style={{ textAlign: 'right' }}><Text size="sm" className="mono">{brl(b.revenueCents)}</Text>{b.commissionCents !== undefined && <Text size="xs" c="dimmed">comissão {brl(b.commissionCents)}</Text>}</div>
-          </Group>)}</Stack>
-            : <Text size="sm" c="dimmed">Nenhuma comanda fechada ainda.</Text>}
-          {d.byMethod.length > 0 && <Group gap={6} mt="sm">{d.byMethod.map(m => <Badge key={m.method} variant="light" color="gray">{m.label} {brl(m.amountCents)}</Badge>)}</Group>}
+          <Title order={5} className="section-title" mb="sm"><Scissors size={18} />Hoje por barbeiro</Title>
+          {d.byBarber.length ? <Stack gap={12}>{d.byBarber.map(b => <div key={b.barberId}>
+            <Group justify="space-between" wrap="nowrap" mb={4}>
+              <Group gap={8} wrap="nowrap"><Avatar size={26} radius="xl" name={b.name} color="initials" /><Text size="sm" fw={600}>{b.name}</Text></Group>
+              <Text size="sm" fw={600} className="mono">{brl(b.revenueCents)}</Text>
+            </Group>
+            <Progress value={b.revenueCents / Math.max(...d.byBarber.map(x => x.revenueCents), 1) * 100} size={6} radius="xl" transitionDuration={700} />
+            <Group justify="space-between" mt={4}><Text size="xs" c="dimmed">{b.services} serv.{b.products ? ` · ${b.products} prod.` : ''}</Text>{b.commissionCents !== undefined && <Text size="xs" c="dimmed">comissão {brl(b.commissionCents)}</Text>}</Group>
+          </div>)}</Stack>
+            : <Empty icon={Scissors} text="Nenhuma comanda fechada ainda." />}
+          {d.byMethod.length > 0 && <Group gap={6} mt="md">{d.byMethod.map(m => <Badge key={m.method} variant="default" size="lg" fw={500}>{m.label} <b>{brl(m.amountCents)}</b></Badge>)}</Group>}
         </Paper>
         <Paper withBorder p="md">
-          <Group gap={6} mb="xs"><Package size={18} /><Title order={5}>Estoque para repor</Title></Group>
-          {d.lowStock.length ? <Stack gap={4}>{d.lowStock.slice(0, 6).map(p => <Group key={p.id} justify="space-between"><Text size="sm">{p.name}</Text>
-            <Badge size="sm" variant="light" color={p.status === 'empty' ? 'red' : 'orange'}>{p.balance} / mín. {p.minStock}</Badge></Group>)}</Stack>
-            : <Text size="sm" c="dimmed">Tudo acima do mínimo.</Text>}
-          {can('stock:read') && <Button variant="subtle" size="xs" mt="xs" leftSection={<Banknote size={14} />} onClick={() => go('estoque')}>Abrir o estoque</Button>}
+          <Group justify="space-between" mb="sm"><Title order={5} className="section-title"><Package size={18} />Repor</Title>
+            {can('stock:read') && <Button variant="subtle" size="compact-sm" rightSection={<ArrowRight size={14} />} onClick={() => go('estoque')}>Estoque</Button>}</Group>
+          {d.lowStock.length ? <Stack gap={8}>{d.lowStock.slice(0, 6).map(p => <Group key={p.id} justify="space-between" wrap="nowrap"><Text size="sm" truncate>{p.name}</Text>
+            <Badge size="sm" variant="light" color={p.status === 'empty' ? 'red' : 'orange'} style={{ flex: 'none' }}>{p.balance} / {p.minStock}</Badge></Group>)}</Stack>
+            : <Empty icon={PackageCheck} text="Tudo acima do mínimo." />}
         </Paper>
       </SimpleGrid>
     </>}

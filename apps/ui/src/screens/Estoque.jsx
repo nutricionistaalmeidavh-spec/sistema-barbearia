@@ -4,6 +4,7 @@ import { notifications } from '@mantine/notifications';
 import { PackagePlus, ClipboardCheck, PackageMinus, MoreHorizontal, Search as SearchIcon, AlertTriangle } from 'lucide-react';
 import { api, commandId, fmtDateTime } from '../api.js';
 import { MoneyInput, PageHeader, brl, toCents, fromCents } from '../kit/fields.jsx';
+import { Kpi } from '../kit/ui.jsx';
 
 const STATUS = { empty: ['Zerado', 'red'], low: ['Repor', 'orange'], ok: ['Ok', 'teal'] };
 const TITLE = { entry: 'Entrada de mercadoria', adjust: 'Ajustar pela contagem', loss: 'Perda ou uso interno' };
@@ -98,4 +99,4 @@ export function Estoque({ canEdit }) {
     </Drawer>
   </Stack>;
 }
-export const Kpi = ({ label, value, hint, color }) => <Paper withBorder p="md"><Text size="sm" c="dimmed">{label}</Text><Text fw={800} size="xl" c={color}>{value}</Text>{hint && <Text size="xs" c="dimmed">{hint}</Text>}</Paper>;
+export { Kpi };

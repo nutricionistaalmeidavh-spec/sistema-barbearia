@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Paper, Title, Text, TextInput, PasswordInput, Button, Stack, Alert } from '@mantine/core';
+import { ArrowRight, User, Lock } from 'lucide-react';
 import { api } from '../api.js';
 import { Brand } from '../Brand.jsx';
 
@@ -19,7 +20,7 @@ export function Setup({ onDone }) {
   return <div className="auth-bg"><Paper className="auth-card" p="xl" shadow="md" component="form" onSubmit={submit}>
     <Stack gap="md">
       <Brand />
-      <div><Title order={2}>Primeiro acesso</Title><Text c="dimmed" size="sm">Crie a conta do administrador. Não existe usuário ou senha padrão.</Text></div>
+      <div><Title order={2}>Primeiro acesso</Title><Text c="dimmed" size="sm">Crie a conta do administrador.</Text></div>
       <TextInput id="setup-shop" label="Nome da barbearia" placeholder="Barbearia Navalha de Ouro" value={f.shopName} onChange={set('shopName')} required />
       <TextInput id="setup-name" label="Seu nome" placeholder="Carlos Mendes" value={f.displayName} onChange={set('displayName')} required />
       <TextInput id="setup-user" label="Usuário" description="3 a 40 letras, números, ponto ou traço" value={f.username} onChange={set('username')} required autoComplete="username" />
@@ -43,11 +44,11 @@ export function Login({ onDone }) {
   return <div className="auth-bg"><Paper className="auth-card" p="xl" shadow="md" component="form" onSubmit={submit}>
     <Stack gap="md">
       <Brand />
-      <div><Title order={2}>Entrar</Title><Text c="dimmed" size="sm">Use o usuário que o administrador criou para você.</Text></div>
-      <TextInput id="login-user" label="Usuário" value={f.username} onChange={e => setF({ ...f, username: e.currentTarget.value })} required autoFocus autoComplete="username" />
-      <PasswordInput id="login-pass" label="Senha" value={f.password} onChange={e => setF({ ...f, password: e.currentTarget.value })} required autoComplete="current-password" />
+      <Title order={2} mt="xs">Entrar</Title>
+      <TextInput id="login-user" label="Usuário" leftSection={<User size={16} />} value={f.username} onChange={e => setF({ ...f, username: e.currentTarget.value })} required autoFocus autoComplete="username" />
+      <PasswordInput id="login-pass" label="Senha" leftSection={<Lock size={16} />} value={f.password} onChange={e => setF({ ...f, password: e.currentTarget.value })} required autoComplete="current-password" />
       {error && <Alert color="red" variant="light">{error}</Alert>}
-      <Button type="submit" size="md" loading={busy}>Entrar</Button>
+      <Button type="submit" size="md" loading={busy} rightSection={<ArrowRight size={18} />}>Entrar</Button>
     </Stack>
   </Paper></div>;
 }
