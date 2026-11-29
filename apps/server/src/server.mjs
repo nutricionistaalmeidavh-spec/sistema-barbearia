@@ -24,6 +24,7 @@ import * as commissions from './commissions.mjs';
 import * as reports from './reports.mjs';
 import { applyPendingRestore, requestRestore, pendingRestore, cancelRestore } from './restore.mjs';
 import { createLicensing, readEdition, allowedWithoutLicense } from './license.mjs';
+import { isLocalAddress, LAN_ROUTES, lanUrls } from './lan.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../../package.json', import.meta.url)), 'utf8'));
 const uiDir = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
@@ -68,19 +69,23 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
   if (restored) audit(db, 'backup', restored.ok ? 'BACKUP_RESTORED' : 'BACKUP_RESTORE_FAILED', restored, restored.requestedBy ?? 'system');
   const auth = createAuth(db);
   const licensing = createLicensing({ dataPath, now, edition });
-  let server, origin, timer;
+  let server, origin, timer, lan = { server: null, port: null, error: null };
 
   const runDaily = () => { try { if (auth.configured()) ensureDailyBackup(db, now()); } catch (e) { console.error('Backup diário falhou:', e.message); } };
 
-  async function handle(req, res) {
+  async function handle(req, res, viaLan = false) {
     const url = new URL(req.url, 'http://local');
     const route = url.pathname;
+    // Celular: só aparelhos da rede da barbearia e só as rotas de consulta.
+    if (viaLan && !isLocalAddress(req.socket.remoteAddress)) forbidden('Acesso só pela rede da barbearia');
     if (route === '/' ) { res.writeHead(302, { location: '/ui/' }); return res.end(); }
     if (route === '/ui' || route.startsWith('/ui/')) return serveUi(res, route);
     if (!route.startsWith('/api/')) return send(res, 404, { code: 'NOT_FOUND', message: 'Rota inexistente' });
+    if (viaLan && !LAN_ROUTES.has(`${req.method} ${route}`)) throw new HttpError(403, 'LAN_READ_ONLY', 'Pelo celular dá só para consultar a agenda e as comissões.');
 
     // Bloqueia chamadas de outros sites (CSRF): só aceita a própria origem.
-    if (req.method !== 'GET' && req.headers.origin && req.headers.origin !== origin) forbidden('Origem não permitida');
+    const self = viaLan ? `http://${req.headers.host}` : origin;
+    if (req.method !== 'GET' && req.headers.origin && req.headers.origin !== self) forbidden('Origem não permitida');
     const body = await readJson(req, route === '/api/clients/import' ? 3_000_000 : 256_000);
     const m = req.method;
 
@@ -89,7 +94,8 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
 
     if (m === 'GET' && route === '/api/auth/status') {
       const user = auth.currentUser(req);
-      return send(res, 200, { needsSetup: !auth.configured(), user: user && { ...user, barberId: catalog.barberForOperator(db, user)?.id ?? null }, permissions: user ? permissionsFor(user.role) : [], roles: ROLES });
+      return send(res, 200, { needsSetup: !auth.configured(), user: user && { ...user, barberId: catalog.barberForOperator(db, user)?.id ?? null }, permissions: user ? permissionsFor(user.role) : [], roles: ROLES,
+        ...(viaLan ? { lan: true, shopName: readSettings(db).displayName } : {}) });
     }
     if (m === 'POST' && route === '/api/auth/setup') {
       const r = auth.setup(body);
@@ -98,6 +104,10 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     }
     if (m === 'POST' && route === '/api/auth/login') {
       const r = auth.login(body);
+      if (viaLan && r.user.role !== 'barber') {
+        auth.logout({ headers: { cookie: r.cookie.split(';')[0] } });
+        throw new HttpError(403, 'LAN_BARBER_ONLY', 'Pelo celular só entram barbeiros. Use o computador da barbearia.');
+      }
       return send(res, 200, { user: r.user, permissions: permissionsFor(r.user.role) }, { 'set-cookie': r.cookie });
     }
     if (m === 'POST' && route === '/api/auth/logout') return send(res, 200, { ok: true }, { 'set-cookie': auth.logout(req) });
@@ -105,6 +115,15 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     const user = auth.currentUser(req);
     if (!user) throw new HttpError(401, 'AUTH_REQUIRED', 'Entre com seu usuário');
     const need = p => { if (!can(user.role, p)) forbidden(); };
+    if (viaLan && user.role !== 'barber') forbidden('Pelo celular só entram barbeiros');
+    if (viaLan && route === '/api/agenda') {
+      // No celular o barbeiro vê só a coluna dele (sem os clientes dos outros).
+      need('agenda:read');
+      const mine = catalog.barberForOperator(db, user);
+      if (!mine) throw new HttpError(404, 'BARBER_NOT_LINKED', 'Seu usuário ainda não está ligado a um barbeiro. Peça ao dono para fazer a ligação em Barbeiros.');
+      const day = agenda.agendaDay(db, url.searchParams.get('date') ?? agenda.localDate(now()));
+      return send(res, 200, { ...day, barbers: day.barbers.filter(b => b.id === mine.id), appointments: day.appointments.filter(a => a.barberId === mine.id), waiting: 0 });
+    }
 
     // Edição comercial sem licença: tudo continua visível, mas nada novo é lançado.
     if (!allowedWithoutLicense(m, route) && !licensing.status().licensed)
@@ -120,8 +139,10 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     if (m === 'PUT' && route === '/api/settings') {
       need('settings:write');
       const r = transact(db, route, body, () => updateSettings(db, user, body));
+      await syncLan();
       return send(res, r.status, r.body);
     }
+    if (m === 'GET' && route === '/api/lan') { need('settings:write'); return send(res, 200, lanStatus()); }
 
     if (m === 'GET' && route === '/api/operators') { need('operators:manage'); return send(res, 200, auth.listOperators()); }
     if (m === 'POST' && route === '/api/operators') {
@@ -279,28 +300,54 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     return send(res, 404, { code: 'NOT_FOUND', message: 'Rota inexistente' });
   }
 
+  const handler = viaLan => (req, res) => {
+    handle(req, res, viaLan).catch(e => {
+      const status = e.status ?? 500;
+      if (status === 500) console.error(e);
+      if (!res.headersSent) send(res, status, { code: e.code ?? 'INTERNAL', message: status === 500 ? 'Erro interno. Nada foi gravado.' : e.message, ...(e.details !== undefined && status !== 500 ? { details: e.details } : {}) });
+    });
+  };
+
+  /* ---------- Celular pelo Wi-Fi: segunda porta, ligada pela configuração ---------- */
+  let lanOpts = { port: 3535, host: '0.0.0.0' };
+  function lanStatus() {
+    const on = readSettings(db).lanAccess;
+    return { enabled: on, running: !!lan.server?.listening, port: lan.port, error: lan.error, urls: lan.server?.listening ? (lanOpts.urls ?? lanUrls(lan.port)) : [] };
+  }
+  async function startLan() {
+    if (lan.server?.listening) return;
+    const srv = http.createServer(handler(true));
+    lan.error = null;
+    await new Promise(resolve => {
+      srv.once('error', e => { lan.error = e.code === 'EADDRINUSE' ? `A porta ${lanOpts.port} já está em uso neste computador.` : e.message; resolve(); });
+      srv.listen(lanOpts.port, lanOpts.host, () => { lan = { server: srv, port: srv.address().port, error: null }; resolve(); });
+    });
+  }
+  async function stopLan() {
+    if (lan.server?.listening) await new Promise(r => { lan.server.close(r); lan.server.closeAllConnections(); });
+    lan = { server: null, port: null, error: lan.error && readSettings(db).lanAccess ? lan.error : null };
+  }
+  const syncLan = () => readSettings(db).lanAccess ? startLan() : stopLan();
+
   return {
     db,
+    /** Porta e endereço da conexão do celular (testes e app). */
+    async configureLan(opts = {}) { lanOpts = { ...lanOpts, ...opts }; await stopLan(); await syncLan(); return lanStatus(); },
     listen({ port = 3535, host = '127.0.0.1' } = {}) {
-      server = http.createServer((req, res) => {
-        handle(req, res).catch(e => {
-          const status = e.status ?? 500;
-          if (status === 500) console.error(e);
-          if (!res.headersSent) send(res, status, { code: e.code ?? 'INTERNAL', message: status === 500 ? 'Erro interno. Nada foi gravado.' : e.message, ...(e.details !== undefined && status !== 500 ? { details: e.details } : {}) });
-        });
-      });
+      server = http.createServer(handler(false));
       return new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(port, host, () => {
           origin = `http://${host}:${server.address().port}`;
           if (autoBackup) { runDaily(); timer = setInterval(runDaily, 60 * 60 * 1000); timer.unref(); }
-          resolve(origin);
+          syncLan().finally(() => resolve(origin));
         });
       });
     },
     async close() {
       clearInterval(timer);
       // Fecha também conexões presas (keep-alive da tela) para o app nunca travar ao sair ou reiniciar.
+      await stopLan();
       if (server?.listening) await new Promise(r => { server.close(r); server.closeAllConnections(); });
       db.close();
     },

@@ -21,6 +21,7 @@ import { Estoque } from './screens/Estoque.jsx';
 import { Comissoes, MinhasComissoes } from './screens/Comissoes.jsx';
 import { Relatorios } from './screens/Relatorios.jsx';
 import { Sobre, useUpdate } from './screens/Sobre.jsx';
+import { Mobile } from './screens/Mobile.jsx';
 
 // Só aparece no menu o que já funciona e o que o perfil pode usar. Agrupado pelo uso: o dia a dia em cima.
 const NAV = [
@@ -54,12 +55,14 @@ export default function App() {
   const loadBackup = useCallback(() => can('backup:manage') ? api('/api/backups').then(setBackup) : Promise.resolve(), [status]);
   const [license, setLicense] = useState(null), update = useUpdate();
   const loadLicense = useCallback(() => api('/api/license').then(setLicense).catch(() => {}), []);
-  useEffect(() => { if (status?.user) { api('/api/settings').then(setSettings); loadBackup(); loadLicense(); } }, [status]);
+  useEffect(() => { if (status?.user && !status.lan) { api('/api/settings').then(setSettings); loadBackup(); loadLicense(); } }, [status]);
   const go = id => { location.hash = id; close(); };
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); location.hash = 'home'; refresh(); };
 
   if (!status) return <Center h="100vh"><Loader /></Center>;
   if (status.offline) return <Center h="100vh"><Text>O sistema não respondeu. Feche e abra o Nexus Barber de novo.</Text></Center>;
+  // Celular do barbeiro pelo Wi-Fi da barbearia: tela própria, só consulta.
+  if (status.lan) return status.user ? <Mobile status={status} onLogout={refresh} /> : <Login onDone={refresh} hint="Celular do barbeiro: entre com o seu usuário." />;
   if (status.needsSetup) return <Setup onDone={refresh} />;
   if (!status.user) return <Login onDone={refresh} />;
 
