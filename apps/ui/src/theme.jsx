@@ -2,7 +2,7 @@ import { createTheme, MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { DatesProvider } from '@mantine/dates';
 
-// As cores e fontes de verdade ficam em app.css (variáveis --nb-*); aqui só a base do Mantine.
+// Direção "Azul Nexus": azul ArtiSys nas ações, azul-marinho no menu. Tokens de menu e fundo ficam em app.css (--nb-*).
 const theme = createTheme({
   primaryColor: 'artisys',
   primaryShade: 6,

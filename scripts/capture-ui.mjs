@@ -13,10 +13,9 @@ import { createApp } from '../apps/server/src/server.mjs';
 // Senhas descartáveis geradas a cada execução: não aparecem nas telas nem ficam no repositório.
 const ADMIN_PASS = randomBytes(12).toString('base64url'), RECEPTION_PASS = randomBytes(12).toString('base64url');
 const args = process.argv.slice(2);
-const out = path.resolve(args.find(a => !a.startsWith('--') && !['--css', '--look'].includes(args[args.indexOf(a) - 1])) ?? 'midia/ui');
+const out = path.resolve(args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--css') ?? 'midia/ui');
 const extraCss = args.includes('--css') ? fs.readFileSync(args[args.indexOf('--css') + 1], 'utf8') : null;
 const withVideo = !args.includes('--no-video');
-const look = args.includes('--look') ? args[args.indexOf('--look') + 1] : null;
 fs.mkdirSync(out, { recursive: true });
 const { chromium } = createRequire(import.meta.url)('playwright');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-media-'));
@@ -30,7 +29,6 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: 2, locale: 'pt-BR', timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone,
   ...(withVideo ? { recordVideo: { dir: out, size: { width: 1440, height: 860 } } } : {}) });
 await ctx.addInitScript(`{ const T = ${NOW.getTime()}; const D = Date; class F extends D { constructor(...a) { super(...(a.length ? a : [T])); } static now() { return T; } } globalThis.Date = F; }`);
-if (look) await ctx.addInitScript(l => localStorage.setItem('nb-look', l), look);
 const page = await ctx.newPage();
 if (extraCss) await ctx.addInitScript(css => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); }), extraCss);
 const captions = []; let n = 0;
