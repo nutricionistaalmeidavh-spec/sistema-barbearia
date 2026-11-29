@@ -94,7 +94,7 @@ export function Caixa({ canHistory }) {
     <Modal opened={!!closing} onClose={() => setClosing(null)} title="Fechar caixa" centered>
       {closing && <Stack>
         <Paper withBorder p="sm" bg="#f8fafc"><Group justify="space-between"><Text>Dinheiro que deveria estar na gaveta</Text><Text fw={700} className="mono">{brl(cur.expected.cash)}</Text></Group>
-          <Text size="xs" c="dimmed">Pix, débito e crédito conferem no extrato: {brl(cur.expected.pix)} · {brl(cur.expected.debit)} · {brl(cur.expected.credit)}</Text></Paper>
+          <Text size="xs" c="dimmed">Para conferir no extrato da maquininha/banco: Pix {brl(cur.expected.pix)} · Débito {brl(cur.expected.debit)} · Crédito {brl(cur.expected.credit)}</Text></Paper>
         <MoneyInput id="close-counted" label="Quanto você contou em dinheiro" value={closing.counted} onChange={v => setClosing({ ...closing, counted: v })} data-autofocus />
         {diff !== null && <Badge size="xl" variant="light" color={diff === 0 ? 'teal' : 'red'}>{diff === 0 ? 'Bateu certinho' : diff > 0 ? `Sobra de ${brl(diff)}` : `Falta de ${brl(-diff)}`}</Badge>}
         {diff !== null && diff !== 0 && <Textarea id="close-note" label="Observação (obrigatória quando há diferença)" value={closing.note} onChange={e => setClosing({ ...closing, note: e.currentTarget.value })} required />}

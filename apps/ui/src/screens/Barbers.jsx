@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Paper, Text, Table, Badge, Button, Group, Stack, Modal, TextInput, Switch, Alert, ScrollArea, SimpleGrid, Tabs, ColorInput, Checkbox, Select, ActionIcon, Title, NumberInput, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { Plus, CalendarOff, Trash2, Clock, Phone } from 'lucide-react';
+import { DateField, TimeField } from '../kit/datetime.jsx';
 import { api, commandId } from '../api.js';
 import { WEEKDAYS, hhmmToMin, minToHHMM, weeklyMinutes, DEFAULT_WEEK } from '../../../../packages/domain/src/schedule.mjs';
 import { MoneyInput, PercentInput, PageHeader, ActiveBadge, brl, pct, toCents, toBp, fromCents, fromBp } from '../kit/fields.jsx';
@@ -27,9 +28,9 @@ function weekSummary(schedule) {
 
 function TimeRange({ value, onChange, disabled, id }) {
   return <Group gap={6} wrap="nowrap">
-    <TextInput id={id && id + '-s'} type="time" step={300} value={value[0]} onChange={e => onChange([e.currentTarget.value, value[1]])} disabled={disabled} w={110} aria-label="Início" />
+    <TimeField id={id && id + '-s'} value={value[0]} onChange={v => onChange([v, value[1]])} disabled={disabled} w={110} aria-label="Início" />
     <Text size="sm" c="dimmed">às</Text>
-    <TextInput id={id && id + '-e'} type="time" step={300} value={value[1]} onChange={e => onChange([value[0], e.currentTarget.value])} disabled={disabled} w={110} aria-label="Fim" />
+    <TimeField id={id && id + '-e'} value={value[1]} onChange={v => onChange([value[0], v])} disabled={disabled} w={110} aria-label="Fim" />
   </Group>;
 }
 
@@ -173,7 +174,7 @@ export function Barbers({ canEdit, canTimeOff, shopCommissionBp }) {
     <Modal opened={!!off} onClose={() => setOff(null)} title="Novo bloqueio" centered>
       {off && <Stack component="form" onSubmit={saveOff}>
         <Select id="off-who" label="Quem" data={[{ value: '', label: 'Barbearia toda (fechada)' }, ...(rows ?? []).filter(b => b.active).map(b => ({ value: b.id, label: b.name }))]} value={off.barberId} onChange={v => setOff({ ...off, barberId: v ?? '' })} allowDeselect={false} />
-        <TextInput id="off-date" type="date" label="Dia" value={off.date} onChange={e => setOff({ ...off, date: e.currentTarget.value })} required />
+        <DateField id="off-date" label="Dia" value={off.date} onChange={v => setOff({ ...off, date: v })} required />
         <Switch id="off-allday" label="Dia inteiro" checked={off.allDay} onChange={e => setOff({ ...off, allDay: e.currentTarget.checked })} />
         {!off.allDay && <TimeRange value={[off.start, off.end]} onChange={([start, end]) => setOff({ ...off, start, end })} />}
         <TextInput id="off-reason" label="Motivo" placeholder="Feriado, consulta médica…" value={off.reason} onChange={e => setOff({ ...off, reason: e.currentTarget.value })} required maxLength={120} />

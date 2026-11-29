@@ -4,11 +4,14 @@ import { ResourcesDayView } from '@mantine/schedule';
 import { DatePickerInput } from '@mantine/dates';
 import { notifications } from '@mantine/notifications';
 import { ChevronLeft, ChevronRight, Plus, ListTodo, MessageCircle, CalendarClock, UserCheck, Scissors, CheckCircle2, XCircle, UserX, Undo2, Pencil, Trash2, AlertTriangle, ReceiptText } from 'lucide-react';
+import { DateField } from '../kit/datetime.jsx';
 import { api, commandId } from '../api.js';
 import { brl } from '../kit/fields.jsx';
 import { useGuard } from '../kit/guard.jsx';
 import { AppointmentForm } from './AppointmentForm.jsx';
 
+// Hoje: abre a agenda ~30 min antes da hora atual (em telas baixas só caberia a manhã).
+const scrollTime = date => { const d = new Date(); if (date !== todayStr()) return '08:45:00'; const m = Math.max(7 * 60, Math.min(19 * 60, d.getHours() * 60 + d.getMinutes() - 30)); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`; };
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const addDays = (date, n) => { const [y, m, d] = date.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.toISOString().slice(0, 10); };
 const longDate = date => { const t = new Date(date + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -103,7 +106,7 @@ export function Agenda({ settings, isAdmin, canWrite, canComanda, go }) {
     {data && data.barbers.length > 0 && <Paper withBorder p={0} style={{ overflow: 'hidden' }}>
       <ResourcesDayView
         date={date} onDateChange={setDate} resources={resources} events={events} withHeader={false} locale="pt-br" labels={LABELS}
-        startTime="07:00:00" endTime="22:00:00" startScrollTime="08:45:00" slotWidth={64} rowHeight={86} intervalMinutes={data.slotMinutes} slotLabelFormat="HH:mm"
+        startTime="07:00:00" endTime="22:00:00" startScrollTime={scrollTime(date)} slotWidth={64} rowHeight={86} intervalMinutes={data.slotMinutes} slotLabelFormat="HH:mm"
         highlightBusinessHours businessHours={['09:00:00', '19:00:00']} withCurrentTimeIndicator={date === todayStr()}
         mode={canWrite ? 'default' : 'static'} withEventsDragAndDrop={canWrite} canDragEvent={canDrag} eventDragInterval={5}
         withEventResize={canWrite} canResizeEvent={canDrag} eventResizeInterval={5}
@@ -197,7 +200,7 @@ function Waitlist({ opened, onClose, barbers, services, date, canWrite, onBook, 
         <Group grow><TextInput id="wait-name" label="Nome" value={f.clientName} onChange={e => setF({ ...f, clientName: e.currentTarget.value })} required data-autofocus />
           <TextInput id="wait-phone" label="Celular" value={f.phone} onChange={e => setF({ ...f, phone: e.currentTarget.value })} /></Group>
         <Group grow><Select label="Barbeiro" data={[{ value: '', label: 'Qualquer um' }, ...barbers.map(b => ({ value: b.id, label: b.name }))]} value={f.barberId} onChange={v => setF({ ...f, barberId: v ?? '' })} allowDeselect={false} />
-          <TextInput type="date" label="Dia" value={f.date} onChange={e => setF({ ...f, date: e.currentTarget.value })} /></Group>
+          <DateField label="Dia" value={f.date} onChange={v => setF({ ...f, date: v })} clearable /></Group>
         <MultiSelect label="Serviços" data={services.map(s => ({ value: s.id, label: s.name }))} value={f.serviceIds} onChange={v => setF({ ...f, serviceIds: v })} />
         <TextInput id="wait-pref" label="Preferência" placeholder="Depois das 17h" value={f.preference} onChange={e => setF({ ...f, preference: e.currentTarget.value })} />
         {error && <Alert color="red" variant="light">{error}</Alert>}

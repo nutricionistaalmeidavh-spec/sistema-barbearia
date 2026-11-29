@@ -18,6 +18,9 @@ export function Home({ user, settings, backup, go, can }) {
       {backup.lastBackupAt ? `O último backup foi em ${fmtDateTime(backup.lastBackupAt)}.` : 'Ainda não há nenhum backup.'} <Button size="xs" variant="subtle" onClick={() => go('backup')}>Fazer agora</Button>
     </Alert>}
 
+    {!can('dashboard:read') && can('agenda:read') && <Paper withBorder p="md"><Group justify="space-between">
+      <div><Title order={5}>Seus atendimentos</Title><Text size="sm" c="dimmed">Veja na agenda quem está marcado hoje.</Text></div>
+      <Button leftSection={<CalendarDays size={16} />} onClick={() => go('agenda')}>Abrir a agenda</Button></Group></Paper>}
     {d && <>
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Kpi label="Faturamento de hoje" value={brl(d.sales.revenueCents)} hint={`${d.sales.comandas} comanda(s) · gorjetas ${brl(d.sales.tipsCents)}`} />
