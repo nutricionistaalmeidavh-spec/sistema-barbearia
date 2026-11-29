@@ -25,6 +25,9 @@ import * as reports from './reports.mjs';
 import { applyPendingRestore, requestRestore, pendingRestore, cancelRestore } from './restore.mjs';
 import { createLicensing, readEdition, allowedWithoutLicense } from './license.mjs';
 import { isLocalAddress, LAN_ROUTES, lanUrls } from './lan.mjs';
+import * as finance from './finance.mjs';
+import { exportDataset } from './export.mjs';
+import { receiptLines } from '../../../packages/domain/src/receipt.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../../package.json', import.meta.url)), 'utf8'));
 const uiDir = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
@@ -227,6 +230,11 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
       return send(res, 200, clients.searchClients(db, { q: url.searchParams.get('q') ?? '', limit, offset, includeInactive: inactive }));
     }
     if (m === 'GET' && (hit = route.match(new RegExp(`^/api/clients/${ID}$`)))) { need('clients:read'); return send(res, 200, clients.getClient(db, hit[1])); }
+    if (m === 'GET' && route === '/api/clients/birthdays') {
+      need('clients:read');
+      const month = url.searchParams.get('month');
+      return send(res, 200, clients.birthdays(db, month ? { month: Number(month) } : { days: Number(url.searchParams.get('days') ?? 0) }));
+    }
     if (m === 'POST' && route === '/api/clients') return write('clients:write', () => clients.createClient(db, user, body), 201);
     if (m === 'PATCH' && (hit = route.match(new RegExp(`^/api/clients/${ID}$`)))) return write('clients:write', () => clients.updateClient(db, user, hit[1], body));
     if (m === 'POST' && route === '/api/clients/import') {
@@ -262,9 +270,15 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     if (m === 'POST' && route === '/api/comandas') return write('comanda:write', () => comanda.openComanda(db, user, body), 201);
     if (m === 'GET' && (hit = route.match(new RegExp(`^/api/comandas/${ID}$`)))) { need('comanda:write'); return send(res, 200, comanda.getComanda(db, hit[1])); }
     if (m === 'PUT' && (hit = route.match(new RegExp(`^/api/comandas/${ID}$`)))) return write('comanda:write', () => comanda.updateComanda(db, user, hit[1], body, adminGate));
-    if (m === 'POST' && (hit = route.match(new RegExp(`^/api/comandas/${ID}/close$`)))) return write('comanda:write', () => comanda.closeComanda(db, user, hit[1], body));
+    if (m === 'POST' && (hit = route.match(new RegExp(`^/api/comandas/${ID}/close$`)))) return write('comanda:write', () => comanda.closeComanda(db, user, hit[1], body, adminGate));
     if (m === 'POST' && (hit = route.match(new RegExp(`^/api/comandas/${ID}/cancel$`)))) return write('comanda:write', () => comanda.cancelComanda(db, user, hit[1], body));
     if (m === 'POST' && (hit = route.match(new RegExp(`^/api/comandas/${ID}/refund$`)))) return write('comanda:write', () => comanda.refundComanda(db, user, hit[1], body, adminGate));
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/comandas/${ID}/receipt$`)))) {
+      need('comanda:write');
+      const st = readSettings(db), k = comanda.getComanda(db, hit[1]);
+      const lines = receiptLines(k, { name: st.displayName, phone: st.phone, header: st.receiptHeader, footer: st.receiptFooter }, { paperMm: st.paperMm, copy: url.searchParams.get('copy') === '1' });
+      return send(res, 200, { number: k.number, status: k.status, paperMm: st.paperMm, printerName: st.printerName, lines });
+    }
     if (m === 'GET' && route === '/api/cash') { need('cash:operate'); return send(res, 200, { current: cash.currentCash(db) }); }
     if (m === 'GET' && route === '/api/cash/sessions') { need('cash:history'); return send(res, 200, cash.listSessions(db)); }
     if (m === 'GET' && (hit = route.match(new RegExp(`^/api/cash/sessions/${ID}$`)))) { need('cash:history'); return send(res, 200, cash.getSession(db, hit[1])); }
@@ -294,6 +308,25 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     if (m === 'GET' && route === '/api/payouts') { need('commission:manage'); return send(res, 200, commissions.listPayouts(db, { barberId: q('barberId') })); }
     if (m === 'POST' && route === '/api/payouts') return write('commission:manage', () => commissions.closePayout(db, user, body), 201);
     if (m === 'GET' && (hit = route.match(new RegExp(`^/api/payouts/${ID}$`)))) { need('commission:manage'); return send(res, 200, commissions.getPayout(db, hit[1])); }
+    /* ---------- Contas a pagar e a receber, fiado e exportação (V2) ---------- */
+    if (m === 'GET' && route === '/api/bills') { need('finance:manage'); return send(res, 200, finance.listBills(db, { kind: q('kind'), status: q('status'), from: q('from'), to: q('to') })); }
+    if (m === 'GET' && route === '/api/bills/categories') { need('finance:manage'); return send(res, 200, finance.CATEGORIES); }
+    if (m === 'POST' && route === '/api/bills') return write('finance:manage', () => finance.createBill(db, user, body), 201);
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/bills/${ID}$`)))) { need('finance:manage'); return send(res, 200, finance.getBill(db, hit[1])); }
+    if (m === 'PATCH' && (hit = route.match(new RegExp(`^/api/bills/${ID}$`)))) return write('finance:manage', () => finance.updateBill(db, user, hit[1], body));
+    if (m === 'POST' && (hit = route.match(new RegExp(`^/api/bills/${ID}/pay$`)))) return write('finance:manage', () => finance.payBill(db, user, hit[1], body));
+    if (m === 'POST' && (hit = route.match(new RegExp(`^/api/bills/${ID}/cancel$`)))) return write('finance:manage', () => finance.cancelBill(db, user, hit[1], body));
+    if (m === 'GET' && route === '/api/credit') { need('credit:operate'); return send(res, 200, finance.creditList(db)); }
+    if (m === 'GET' && (hit = route.match(new RegExp(`^/api/credit/${ID}$`)))) { need('credit:operate'); return send(res, 200, finance.clientCredit(db, hit[1])); }
+    if (m === 'POST' && (hit = route.match(new RegExp(`^/api/credit/${ID}/receive$`)))) return write('credit:operate', () => finance.receiveCredit(db, user, hit[1], body), 201);
+    if (m === 'GET' && (hit = route.match(/^\/api\/export\/([a-z]+)$/))) {
+      need('export:run');
+      const file = exportDataset(db, hit[1], { format: q('format'), from: q('from'), to: q('to'), stamp: agenda.localDate(now()) });
+      audit(db, 'export', 'DATA_EXPORTED', { dataset: hit[1], format: q('format') ?? 'xlsx', from: q('from') ?? null, to: q('to') ?? null, rows: file.rows }, user.id);
+      res.writeHead(200, { 'content-type': file.contentType, 'content-length': file.body.length, 'cache-control': 'no-store', ...SECURITY,
+        'content-disposition': `attachment; filename="${file.fileName}"` });
+      return res.end(file.body);
+    }
     if (m === 'GET' && route === '/api/dashboard') { need('dashboard:read'); return send(res, 200, reports.dashboard(db, { day: q('day'), role: user.role })); }
     if (m === 'GET' && route === '/api/reports') { need('reports:read'); return send(res, 200, reports.report(db, { from: q('from'), to: q('to') })); }
 

@@ -21,12 +21,16 @@ function summary(db, s) {
   const sales = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_cents),0) AS total, COALESCE(SUM(tip_cents),0) AS tips, COALESCE(SUM(discount_cents),0) AS discounts
     FROM comanda WHERE cash_session_id=? AND status IN ('closed','refunded')`).get(s.id);
   const refunded = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total_cents),0) AS total FROM comanda WHERE cash_session_id=? AND status='refunded'").get(s.id);
+  // Fiado vendido neste caixa (não entra na gaveta) e contas recebidas/pagas por ele.
+  const credit = db.prepare("SELECT COALESCE(SUM(p.amount_cents),0) AS n FROM comanda_payment p JOIN comanda c ON c.id=p.comanda_id WHERE c.cash_session_id=? AND c.status='closed' AND p.method='account'").get(s.id).n;
+  const sumKind = k => db.prepare('SELECT COALESCE(SUM(amount_cents),0) AS n FROM cash_movement WHERE session_id=? AND kind=?').get(s.id, k).n;
   return {
     id: s.id, status: s.status, openingCents: s.opening_cents, openedAt: s.opened_at, closedAt: s.closed_at,
     openedBy: db.prepare('SELECT display_name FROM operator_account WHERE id=?').get(s.opened_by)?.display_name,
     expected: s.expected_json ? JSON.parse(s.expected_json) : expectedByMethod(movements),
     countedCashCents: s.counted_cash_cents, differenceCents: s.difference_cents, closeNote: s.close_note ?? '',
-    sales: { count: sales.n, totalCents: sales.total, tipsCents: sales.tips, discountsCents: sales.discounts, refundedCount: refunded.n, refundedCents: refunded.total },
+    sales: { count: sales.n, totalCents: sales.total, tipsCents: sales.tips, discountsCents: sales.discounts, refundedCount: refunded.n, refundedCents: refunded.total,
+      creditCents: credit, receiptsCents: sumKind('receipt'), billsCents: -sumKind('bill') },
     movements,
   };
 }
@@ -37,9 +41,9 @@ export function listSessions(db, limit = 30) {
   return db.prepare('SELECT * FROM cash_session ORDER BY opened_at DESC LIMIT ?').all(limit).map(s => { const x = summary(db, s); delete x.movements; return x; });
 }
 
-export function movement(db, session, actor, { kind, method = 'cash', amountCents, reason = null, comandaId = null }) {
-  db.prepare('INSERT INTO cash_movement(id,session_id,kind,method,amount_cents,reason,comanda_id,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
-    .run(randomUUID(), session.id, kind, method, amountCents, reason, comandaId, actor.id, iso());
+export function movement(db, session, actor, { kind, method = 'cash', amountCents, reason = null, comandaId = null, billId = null }) {
+  db.prepare('INSERT INTO cash_movement(id,session_id,kind,method,amount_cents,reason,comanda_id,bill_id,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .run(randomUUID(), session.id, kind, method, amountCents, reason, comandaId, billId, actor.id, iso());
 }
 
 export function openCash(db, actor, body) {

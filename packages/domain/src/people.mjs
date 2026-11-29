@@ -48,3 +48,44 @@ export function validBirthdate(s, today = new Date()) {
   if (y < 1900 || dt > today) return null;
   return s;
 }
+
+/* ---------- Aniversariantes ---------- */
+const leap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+/** Data do aniversário no ano dado ("AAAA-MM-DD"). 29/02 em ano comum vira 28/02. */
+export function birthdayIn(birthdate, year) {
+  const [, m, d] = birthdate.split('-').map(Number);
+  const day = m === 2 && d === 29 && !leap(year) ? 28 : d;
+  return `${year}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * Próximos aniversários a partir de hoje (inclusive), até `days` dias à frente.
+ * clients: [{ birthdate: 'AAAA-MM-DD', ... }] -> mesma lista com { date, inDays, age } e ordenada.
+ */
+export function upcomingBirthdays(clients, today, days = 0) {
+  const [ty] = today.split('-').map(Number);
+  const t0 = Date.parse(today + 'T00:00:00Z');
+  const out = [];
+  for (const c of clients) {
+    if (!c.birthdate) continue;
+    let date = birthdayIn(c.birthdate, ty);
+    if (date < today) date = birthdayIn(c.birthdate, ty + 1);
+    const inDays = Math.round((Date.parse(date + 'T00:00:00Z') - t0) / 864e5);
+    if (inDays > days) continue;
+    out.push({ ...c, date, inDays, age: Number(date.slice(0, 4)) - Number(c.birthdate.slice(0, 4)) });
+  }
+  return out.sort((a, b) => a.inDays - b.inDays || String(a.name).localeCompare(String(b.name), 'pt-BR'));
+}
+
+/** Aniversariantes de um mês (1 a 12), ordenados pelo dia. */
+export function birthdaysOfMonth(clients, month, year) {
+  const mm = String(month).padStart(2, '0');
+  return clients.filter(c => c.birthdate && c.birthdate.slice(5, 7) === mm)
+    .map(c => { const date = birthdayIn(c.birthdate, year); return { ...c, date, age: year - Number(c.birthdate.slice(0, 4)) }; })
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
+}
+
+/** Troca {nome} (primeiro nome) e {barbearia} na mensagem pronta. */
+export function fillMessage(template, { name = '', shop = '' } = {}) {
+  return String(template).replace(/\{nome\}/gi, String(name).trim().split(/\s+/)[0] ?? '').replace(/\{barbearia\}/gi, shop);
+}

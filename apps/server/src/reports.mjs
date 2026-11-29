@@ -6,7 +6,9 @@ import { bad } from './http-errors.mjs';
 import { clockNow, localDay, dayBounds } from './clock.mjs';
 import { listStock } from './stock.mjs';
 import { currentCash } from './cash.mjs';
-import { METHODS } from '../../../packages/domain/src/comanda.mjs';
+import { billsSummary, creditList } from './finance.mjs';
+import { birthdays } from './clients.mjs';
+import { PAY_METHODS as METHODS } from '../../../packages/domain/src/comanda.mjs';
 
 const bounds = (from, to) => { try { return dayBounds(from, to); } catch { bad('Período inválido'); } };
 const sumBy = (list, key, val) => {
@@ -57,7 +59,7 @@ export function report(db, { from, to }) {
     totals: { comandas: closed.length, revenueCents: revenue, discountsCents: closed.reduce((t, c) => t + c.discount_cents, 0), tipsCents: closed.reduce((t, c) => t + c.tip_cents, 0),
       averageTicketCents: closed.length ? Math.round(revenue / closed.length) : 0, refunds: refunded.length, refundedCents: refunded.reduce((t, c) => t + c.total_cents, 0),
       servicesCents: items.filter(i => i.kind === 'service').reduce((t, i) => t + i.net_cents, 0), productsCents: items.filter(i => i.kind === 'product').reduce((t, i) => t + i.net_cents, 0),
-      commissionCents: items.reduce((t, i) => t + i.commission_cents, 0) },
+      commissionCents: items.reduce((t, i) => t + i.commission_cents, 0), creditCents: payments.filter(p => p.method === 'account').reduce((t, p) => t + p.amount_cents, 0) },
     byDay: days,
     byBarber: [...barbers.values()].sort((x, y) => y.revenueCents - x.revenueCents),
     byItem: [...catalog.values()].sort((x, y) => y.revenueCents - x.revenueCents),
@@ -88,8 +90,11 @@ export function dashboard(db, { day = localDay(clockNow()), role }) {
     },
     cash: cash ? { open: true, cashCents: cash.expected.cash ?? 0, openedAt: cash.openedAt } : { open: false },
     lowStock,
+    birthdays: birthdays(db, { days: 0 }).items.slice(0, 8),
+    credit: (({ totalCents, overdueCents, items }) => ({ totalCents, overdueCents, clients: items.length }))(creditList(db)),
   };
   if (role === 'admin') {
+    out.bills = billsSummary(db);
     out.pendingCommissionCents = db.prepare(`SELECT COALESCE(SUM(i.commission_cents),0) AS n FROM comanda_item i JOIN comanda c ON c.id=i.comanda_id WHERE i.payout_id IS NULL AND c.status='closed'`).get().n;
     out.month = report(db, { from: day.slice(0, 8) + '01', to: day }).totals;
     // Desconto acima do limite e encaixe liberados com motivo, sem a senha do dono.

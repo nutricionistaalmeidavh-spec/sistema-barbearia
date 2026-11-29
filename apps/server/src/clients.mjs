@@ -5,7 +5,8 @@
 import { randomUUID } from 'node:crypto';
 import { bad, conflict, missing, requireString, checkRevision } from './http-errors.mjs';
 import { audit } from './audit.mjs';
-import { normalizePhoneBR, whatsappLink, searchKey, tidyName, validBirthdate } from '../../../packages/domain/src/people.mjs';
+import { normalizePhoneBR, whatsappLink, searchKey, tidyName, validBirthdate, upcomingBirthdays, birthdaysOfMonth, fillMessage } from '../../../packages/domain/src/people.mjs';
+import { clockNow, localDay } from './clock.mjs';
 
 const now = () => new Date().toISOString();
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
@@ -151,4 +152,33 @@ export function importClients(db, actor, body) {
   const summary = { ok: count('ok'), duplicate: count('duplicate'), error: count('error') };
   if (!dryRun) audit(db, 'clients', 'CLIENTS_IMPORTED', { created: summary.ok, skipped: summary.duplicate + summary.error }, actor.id);
   return { dryRun, summary, rows: result };
+}
+
+/* ---------- Aniversariantes ---------- */
+
+/**
+ * days: próximos N dias a partir de hoje (0 = só hoje). month: 1 a 12 = o mês inteiro.
+ * Cada um vem com o link do WhatsApp e a mensagem pronta das Configurações (nada é enviado sozinho).
+ */
+export function birthdays(db, { days, month } = {}) {
+  const st = db.prepare("SELECT display_name, birthday_message FROM shop_settings WHERE id='local'").get();
+  const today = localDay(clockNow());
+  const rows = db.prepare('SELECT id, name, phone_display, phone_e164, birthdate FROM client WHERE active=1 AND birthdate IS NOT NULL').all();
+  let list;
+  if (month !== undefined) {
+    if (!Number.isInteger(month) || month < 1 || month > 12) bad('Mês inválido');
+    list = birthdaysOfMonth(rows, month, Number(today.slice(0, 4)));
+  } else {
+    if (!Number.isInteger(days) || days < 0 || days > 60) bad('Período inválido');
+    list = upcomingBirthdays(rows, today, days);
+  }
+  const visits = db.prepare("SELECT MAX(closed_at) AS last FROM comanda WHERE client_id=? AND status='closed'");
+  return {
+    today, message: st.birthday_message,
+    items: list.map(c => {
+      const text = fillMessage(st.birthday_message, { name: c.name, shop: st.display_name });
+      return { id: c.id, name: c.name, phone: c.phone_display ?? '', birthdate: c.birthdate, date: c.date, inDays: c.inDays ?? null, isToday: c.date === today,
+        age: c.age, lastVisitAt: visits.get(c.id).last, whatsapp: whatsappLink(c.phone_e164, text) };
+    }),
+  };
 }

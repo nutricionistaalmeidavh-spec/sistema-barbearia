@@ -5,6 +5,8 @@ import { assertCents, allocate } from './money.mjs';
 import { commissionRule, commissionCents } from './catalog.mjs';
 
 export const METHODS = { cash: 'Dinheiro', pix: 'Pix', debit: 'Débito', credit: 'Crédito', other: 'Outro' };
+/** Formas de pagamento da comanda: as do caixa mais o fiado (conta a receber do cliente, não entra no caixa). */
+export const PAY_METHODS = { ...METHODS, account: 'Fiado' };
 
 /**
  * Totais da comanda. O desconto da comanda (em % ou R$) é rateado entre os itens (RN-16).
@@ -35,7 +37,7 @@ export function settlePayments(dueCents, payments) {
   assertCents(dueCents, 'Total');
   if (!Array.isArray(payments) || payments.length === 0 || payments.length > 6) throw new RangeError('Informe de 1 a 6 pagamentos');
   const out = payments.map(p => {
-    if (!METHODS[p?.method]) throw new RangeError('Forma de pagamento inválida');
+    if (!PAY_METHODS[p?.method]) throw new RangeError('Forma de pagamento inválida');
     assertCents(p.amountCents, 'Valor do pagamento');
     if (p.amountCents === 0) throw new RangeError('Pagamento sem valor');
     let received = p.amountCents, change = 0;
@@ -46,6 +48,7 @@ export function settlePayments(dueCents, payments) {
     }
     return { method: p.method, amountCents: p.amountCents, receivedCents: received, changeCents: change };
   });
+  if (out.filter(p => p.method === 'account').length > 1) throw new RangeError('Use o fiado uma vez só por comanda');
   const paid = out.reduce((s, p) => s + p.amountCents, 0);
   if (paid !== dueCents) throw new RangeError(paid < dueCents ? `Faltam ${(dueCents - paid) / 100} reais para fechar` : 'Os pagamentos passam do total');
   return out;
