@@ -41,6 +41,12 @@ app.whenReady().then(async () => {
     shell.showItemInFolder(filePath);
     return filePath;
   });
+  setupPrinting(win, fromApp);
+  // Exportação (Excel/CSV): pergunta onde salvar, começando em Documentos, e mostra o arquivo na pasta.
+  win.webContents.session.on('will-download', (_e, item) => {
+    item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('documents'), item.getFilename()) });
+    item.once('done', (_ev, state) => { if (state === 'completed') shell.showItemInFolder(item.getSavePath()); });
+  });
   await win.loadURL(appUrl + '/ui/');
 });
 /**
@@ -77,6 +83,38 @@ function setupUpdates(win, edition, fromApp) {
   });
   setTimeout(check, 30_000).unref?.();
   setInterval(check, 6 * 3600_000).unref?.();
+}
+
+/**
+ * Impressora térmica (recibo não fiscal): a tela manda as linhas já formatadas (32 ou 48 colunas)
+ * e o Electron imprime numa janela escondida, direto na impressora escolhida, sem a caixa de diálogo.
+ * Funciona com qualquer térmica instalada no Windows com o driver do fabricante (Elgin, Bematech, Epson, Daruma...).
+ */
+function setupPrinting(win, fromApp) {
+  ipcMain.handle('nexus:printers', async event => {
+    if (!fromApp(event)) return [];
+    return (await win.webContents.getPrintersAsync()).map(p => ({ name: p.name, displayName: p.displayName || p.name, isDefault: !!p.isDefault }));
+  });
+  ipcMain.handle('nexus:print-receipt', async (event, job) => {
+    if (!fromApp(event)) return { ok: false, error: 'Origem não permitida' };
+    const lines = Array.isArray(job?.lines) ? job.lines.slice(0, 400).map(l => String(l).slice(0, 64)) : [];
+    const paperMm = job?.paperMm === 58 ? 58 : 80;
+    if (!lines.length) return { ok: false, error: 'Nada para imprimir' };
+    const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    // Fonte em mm: 48 colunas em 72 mm úteis (80 mm) e 32 em 48 mm (58 mm) dão 1,5 mm por caractere.
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:${paperMm}mm auto;margin:0}html,body{margin:0;padding:0}
+      pre{margin:0;padding:2mm ${paperMm === 80 ? 4 : 5}mm 6mm;font:bold 2.5mm/1.35 "Consolas","Courier New",monospace;white-space:pre;color:#000}</style></head>
+      <body><pre>${esc(lines.join('\n'))}</pre></body></html>`;
+    const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, javascript: false } });
+    try {
+      await pw.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+      const heightMicrons = Math.ceil((lines.length * 2.5 * 1.35 + 10) * 1000);
+      return await new Promise(resolve => pw.webContents.print({
+        silent: true, printBackground: false, deviceName: job?.printerName || undefined, margins: { marginType: 'none' },
+        pageSize: { width: paperMm * 1000, height: Math.max(heightMicrons, 30000) },
+      }, (ok, reason) => resolve(ok ? { ok: true } : { ok: false, error: reason || 'A impressora não respondeu' })));
+    } finally { pw.destroy(); }
+  });
 }
 
 app.on('window-all-closed', () => app.quit());

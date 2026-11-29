@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AppShell, Burger, Group, Text, Button, Loader, Center, Avatar, Alert, ActionIcon, Tooltip, ScrollArea, UnstyledButton } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
-import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut, Scissors, ClipboardList, Package, Contact, CalendarDays, ReceiptText, Banknote, Boxes, Percent, ChartColumn, Info } from 'lucide-react';
+import { Home as HomeIcon, Settings as SettingsIcon, Users as UsersIcon, DatabaseBackup, ScrollText, LogOut, Scissors, ClipboardList, Package, Contact, CalendarDays, ReceiptText, Banknote, Boxes, Percent, ChartColumn, Info, NotebookPen, Landmark } from 'lucide-react';
 import { api } from './api.js';
 import { Brand } from './Brand.jsx';
 import { Setup, Login } from './screens/Auth.jsx';
@@ -22,6 +22,8 @@ import { Comissoes, MinhasComissoes } from './screens/Comissoes.jsx';
 import { Relatorios } from './screens/Relatorios.jsx';
 import { Sobre, useUpdate } from './screens/Sobre.jsx';
 import { Mobile } from './screens/Mobile.jsx';
+import { Contas } from './screens/Contas.jsx';
+import { Fiado } from './screens/Fiado.jsx';
 
 // Só aparece no menu o que já funciona e o que o perfil pode usar. Agrupado pelo uso: o dia a dia em cima.
 const NAV = [
@@ -29,6 +31,8 @@ const NAV = [
   { id: 'agenda', label: 'Agenda', icon: CalendarDays, perm: 'agenda:read', group: 'Dia a dia' },
   { id: 'comandas', label: 'Comandas', icon: ReceiptText, perm: 'comanda:write', group: 'Dia a dia' },
   { id: 'caixa', label: 'Caixa', icon: Banknote, perm: 'cash:operate', group: 'Dia a dia' },
+  { id: 'fiado', label: 'Fiado', icon: NotebookPen, perm: 'credit:operate', group: 'Dia a dia' },
+  { id: 'contas', label: 'Contas', icon: Landmark, perm: 'finance:manage', group: 'Gestão' },
   { id: 'estoque', label: 'Estoque', icon: Boxes, perm: 'stock:read', group: 'Gestão' },
   { id: 'comissoes', label: 'Comissões', icon: Percent, perm: 'commission:manage', group: 'Gestão' },
   { id: 'minhas-comissoes', label: 'Minhas comissões', icon: Percent, perm: 'commission:own', group: 'Dia a dia' },
@@ -97,13 +101,15 @@ export default function App() {
       {update?.status === 'ready' && current !== 'sobre' && <Alert id="up-banner" color="teal" variant="light" mb="md" title={`Versão ${update.version} pronta`}>Instala sozinha ao fechar o sistema. <Button size="xs" variant="subtle" onClick={() => window.nexusDesktop.installUpdate()}>Reiniciar e atualizar agora</Button></Alert>}
       {current === 'home' && <Home user={u} settings={settings} backup={backup} go={go} can={can} />}
       {current === 'agenda' && <Agenda settings={settings} isAdmin={u.role === 'admin'} canWrite={can('agenda:write')} canComanda={can('comanda:write')} myBarberId={u.barberId} go={go} />}
-      {current === 'comandas' && <Comandas me={u} selectedId={subOf(page)} go={go} />}
+      {current === 'comandas' && <Comandas me={u} selectedId={subOf(page)} go={go} settings={settings} />}
       {current === 'caixa' && <Caixa canHistory={can('cash:history')} />}
+      {current === 'fiado' && <Fiado go={go} clientId={subOf(page)} />}
+      {current === 'contas' && <Contas go={go} />}
       {current === 'estoque' && <Estoque canEdit={can('stock:write')} />}
       {current === 'comissoes' && <Comissoes payoutId={subOf(page)} go={go} />}
       {current === 'minhas-comissoes' && <MinhasComissoes />}
       {current === 'relatorios' && <Relatorios />}
-      {current === 'clients' && <Clients />}
+      {current === 'clients' && <Clients tab={subOf(page)} go={go} canExport={can('export:run')} />}
       {current === 'barbers' && <Barbers canEdit={can('catalog:write')} canTimeOff={can('timeoff:write')} shopCommissionBp={settings?.defaultCommissionBp} />}
       {current === 'services' && <Services canEdit={can('catalog:write')} shopCommissionBp={settings?.defaultCommissionBp} />}
       {current === 'products' && <Products canEdit={can('catalog:write')} />}

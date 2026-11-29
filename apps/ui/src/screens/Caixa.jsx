@@ -7,7 +7,7 @@ import { Kpi } from '../kit/ui.jsx';
 import { MoneyInput, PageHeader, brl, toCents } from '../kit/fields.jsx';
 
 const METHOD = { cash: ['Dinheiro', Banknote], pix: ['Pix', QrCode], debit: ['Débito', CreditCard], credit: ['Crédito', CreditCard], other: ['Outro', Wallet] };
-const KIND = { opening: 'Troco inicial', sale: 'Venda', refund: 'Estorno', supply: 'Suprimento', withdrawal: 'Sangria' };
+const KIND = { opening: 'Troco inicial', sale: 'Venda', refund: 'Estorno', supply: 'Suprimento', withdrawal: 'Sangria', receipt: 'Recebimento', bill: 'Conta paga' };
 
 export function Caixa({ canHistory }) {
   const [cur, setCur] = useState(undefined), [history, setHistory] = useState([]);
@@ -58,11 +58,16 @@ export function Caixa({ canHistory }) {
         <Stat label="Comandas fechadas" value={cur.sales.count} /><Stat label="Faturamento" value={brl(cur.sales.totalCents - cur.sales.refundedCents)} />
         <Stat label="Gorjetas (dos barbeiros)" value={brl(cur.sales.tipsCents)} /><Stat label="Descontos dados" value={brl(cur.sales.discountsCents)} />
       </SimpleGrid>
+      {(cur.sales.creditCents > 0 || cur.sales.receiptsCents > 0 || cur.sales.billsCents > 0) && <SimpleGrid cols={{ base: 2, md: 4 }}>
+        <Stat label="Vendido no fiado (não está na gaveta)" value={brl(cur.sales.creditCents)} />
+        <Stat label="Fiado e contas recebidos" value={brl(cur.sales.receiptsCents)} />
+        <Stat label="Contas pagas com o caixa" value={brl(cur.sales.billsCents)} />
+      </SimpleGrid>}
       <Paper withBorder><ScrollArea><Table verticalSpacing="xs" miw={600}>
         <Table.Thead><Table.Tr><Table.Th>Hora</Table.Th><Table.Th>Movimento</Table.Th><Table.Th>Forma</Table.Th><Table.Th>Detalhe</Table.Th><Table.Th>Quem</Table.Th><Table.Th ta="right">Valor</Table.Th></Table.Tr></Table.Thead>
         <Table.Tbody>{[...cur.movements].reverse().map(m => <Table.Tr key={m.id}>
           <Table.Td>{new Date(m.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Table.Td>
-          <Table.Td><Badge variant="light" color={m.amountCents < 0 ? 'red' : m.kind === 'sale' ? 'teal' : 'gray'}>{KIND[m.kind]}</Badge></Table.Td>
+          <Table.Td><Badge variant="light" color={m.amountCents < 0 ? 'red' : m.kind === 'sale' ? 'teal' : m.kind === 'receipt' ? 'orange' : 'gray'}>{KIND[m.kind]}</Badge></Table.Td>
           <Table.Td>{METHOD[m.method][0]}</Table.Td>
           <Table.Td c="dimmed">{m.comandaNumber ? `Comanda nº ${m.comandaNumber}` : ''}{m.reason && m.kind !== 'opening' ? (m.comandaNumber ? ' · ' : '') + m.reason : ''}</Table.Td>
           <Table.Td>{m.by}</Table.Td>

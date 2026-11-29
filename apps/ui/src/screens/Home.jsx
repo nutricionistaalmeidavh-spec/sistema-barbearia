@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Paper, Title, Text, Stack, Group, Badge, Alert, Button, SimpleGrid, List, Anchor, Progress, Avatar, ColorSwatch } from '@mantine/core';
-import { CalendarDays, Package, Banknote, Percent, Wallet, Receipt, Users2, CalendarRange, TrendingUp, ArrowRight, Scissors, PackageCheck, CalendarCheck, ShieldAlert } from 'lucide-react';
+import { CalendarDays, Package, Banknote, Percent, Wallet, Receipt, Users2, CalendarRange, TrendingUp, ArrowRight, Scissors, PackageCheck, CalendarCheck, ShieldAlert, Cake, MessageCircle, Landmark, NotebookPen, AlarmClock } from 'lucide-react';
 import { api, fmtDateTime } from '../api.js';
 import { brl } from '../kit/fields.jsx';
 import { Kpi, Empty } from '../kit/ui.jsx';
@@ -43,6 +43,34 @@ export function Home({ user, settings, backup, go, can }) {
         <Kpi label="Ticket médio do mês" cents={d.month.averageTicketCents} icon={CalendarRange} tone="blue" />
         <Kpi label="Comissões a pagar" cents={d.pendingCommissionCents} icon={Percent} tone="violet" onClick={() => go('comissoes')} hint={<Group gap={4} component="span">Ver <ArrowRight size={12} /></Group>} />
         <Kpi label="Produtos para repor" count={d.lowStock.length} color={d.lowStock.length ? 'orange.8' : undefined} icon={Package} tone={d.lowStock.length ? 'red' : 'green'} onClick={() => go('estoque')} hint={<Group gap={4} component="span">Ver <ArrowRight size={12} /></Group>} />
+      </SimpleGrid>}
+      {(d.birthdays?.length > 0 || d.bills || d.credit?.totalCents > 0) && <SimpleGrid cols={{ base: 1, lg: d.bills ? 3 : 2 }}>
+        {d.bills && <Paper withBorder p="md" id="home-bills">
+          <Group justify="space-between" mb="sm"><Title order={5} className="section-title"><Landmark size={18} />Contas a pagar</Title>
+            <Button variant="subtle" size="compact-sm" rightSection={<ArrowRight size={14} />} onClick={() => go('contas')}>Contas</Button></Group>
+          <Stack gap={8}>
+            <Group justify="space-between"><Group gap={6}><AlarmClock size={15} color={d.bills.payable.overdue.n ? '#e03131' : '#94a3b8'} /><Text size="sm">Vencidas</Text></Group><Text size="sm" fw={700} className="mono" c={d.bills.payable.overdue.n ? 'red.7' : 'dimmed'}>{d.bills.payable.overdue.n ? `${d.bills.payable.overdue.n} · ${brl(d.bills.payable.overdue.cents)}` : 'nenhuma'}</Text></Group>
+            <Group justify="space-between"><Text size="sm">Vencem hoje</Text><Text size="sm" fw={600} className="mono">{d.bills.payable.today.n ? `${d.bills.payable.today.n} · ${brl(d.bills.payable.today.cents)}` : '—'}</Text></Group>
+            <Group justify="space-between"><Text size="sm">Próximos 7 dias</Text><Text size="sm" fw={600} className="mono">{d.bills.payable.week.n ? `${d.bills.payable.week.n} · ${brl(d.bills.payable.week.cents)}` : '—'}</Text></Group>
+            <Group justify="space-between"><Text size="sm">A receber em aberto</Text><Text size="sm" fw={600} className="mono">{brl(d.bills.receivable.open.cents)}</Text></Group>
+          </Stack>
+        </Paper>}
+        <Paper withBorder p="md" id="home-credit">
+          <Group justify="space-between" mb="sm"><Title order={5} className="section-title"><NotebookPen size={18} />Fiado</Title>
+            {can('credit:operate') && <Button variant="subtle" size="compact-sm" rightSection={<ArrowRight size={14} />} onClick={() => go('fiado')}>Fiado</Button>}</Group>
+          {d.credit?.totalCents ? <Stack gap={6}>
+            <Text fw={800} size="xl" className="mono">{brl(d.credit.totalCents)}</Text>
+            <Text size="sm" c="dimmed">{d.credit.clients} cliente(s) devendo{d.credit.overdueCents ? <> · <Text span c="red.7" fw={600}>{brl(d.credit.overdueCents)} vencido</Text></> : ''}</Text>
+          </Stack> : <Empty icon={NotebookPen} text="Ninguém devendo." />}
+        </Paper>
+        <Paper withBorder p="md" id="home-birthdays">
+          <Group justify="space-between" mb="sm"><Title order={5} className="section-title"><Cake size={18} />Aniversário hoje</Title>
+            <Button variant="subtle" size="compact-sm" rightSection={<ArrowRight size={14} />} onClick={() => go('clients/aniversariantes')}>Ver todos</Button></Group>
+          {d.birthdays?.length ? <Stack gap={8}>{d.birthdays.map(b => <Group key={b.id} justify="space-between" wrap="nowrap">
+            <Group gap={8} wrap="nowrap" style={{ minWidth: 0 }}><Avatar size={28} radius="xl" name={b.name} color="initials" /><div style={{ minWidth: 0 }}><Text size="sm" fw={600} truncate>{b.name}</Text><Text size="xs" c="dimmed">{b.age} anos</Text></div></Group>
+            {b.whatsapp && <Button component="a" href={b.whatsapp} target="_blank" rel="noreferrer" size="compact-xs" variant="light" color="teal" leftSection={<MessageCircle size={12} />}>Parabéns</Button>}
+          </Group>)}</Stack> : <Empty icon={Cake} text="Ninguém faz aniversário hoje." />}
+        </Paper>
       </SimpleGrid>}
       <SimpleGrid cols={{ base: 1, lg: 3 }}>
         <Paper withBorder p="md">
