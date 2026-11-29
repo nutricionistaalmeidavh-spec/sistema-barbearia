@@ -111,7 +111,7 @@ await page.locator('#cmd-tip-ok').click();
 await page.waitForTimeout(500);
 await type('#cmd-disc', '25');
 await page.locator('#cmd-disc-ok').click();
-await page.getByText('Precisa do administrador').waitFor();
+await page.getByText(/Precisa do administrador|Desconto acima do limite/).first().waitFor();
 await shot('desconto-precisa-admin', 'Desconto de 25% passa do limite de 10%: a recepção precisa do usuário e senha do administrador, que fica registrado na auditoria.');
 await page.locator('#cmd-disc').fill(''); await type('#cmd-disc', '10');
 await page.locator('#cmd-disc-ok').click();
