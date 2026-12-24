@@ -1,6 +1,6 @@
 'use strict';
 // Janela Electron endurecida. Origem: PDV-Nexus-2.0 apps/desktop/main.cjs (MIT), adaptado.
-const { app, BrowserWindow, shell, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, dialog, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 let host, appUrl, quitting = false, update = { status: 'idle' };
@@ -12,7 +12,13 @@ app.whenReady().then(async () => {
   const { createApp } = await import('../server/src/server.mjs');
   const { readEdition } = await import('../server/src/license.mjs');
   const edition = readEdition();
-  host = createApp({ dataPath: path.join(app.getPath('userData'), 'barbearia.db'), edition });
+  // Recibo da licença cifrado pelo Windows (DPAPI).
+  const vault = {
+    available: () => safeStorage.isEncryptionAvailable(),
+    encrypt: text => safeStorage.encryptString(text),
+    decrypt: bytes => safeStorage.decryptString(bytes),
+  };
+  host = createApp({ dataPath: path.join(app.getPath('userData'), 'barbearia.db'), edition, vault });
   appUrl = await host.listen({ port: 0 });
   const win = new BrowserWindow({
     width: 1366, height: 860, minWidth: 1024, minHeight: 640, show: false, title: 'Nexus Barber',
@@ -51,28 +57,37 @@ app.whenReady().then(async () => {
 });
 /**
  * Atualização automática (electron-updater). Edição livre: GitHub Releases deste repositório,
- * só versões publicadas (rascunho não chega). Edição comercial: endereço próprio do manifesto ou nenhum.
- * Baixa em segundo plano e instala ao fechar; a tela oferece "reiniciar agora".
+ * só versões publicadas (rascunho não chega). Edição comercial: GitHub Releases quando licenciada pela
+ * Central, endereço próprio do manifesto ou nenhum.
+ * Pergunta antes de baixar e só instala quando a pessoa clica em "Reiniciar e atualizar".
  * O banco é copiado antes de qualquer migração (db.mjs), então uma versão nova nunca perde dados.
  */
 function setupUpdates(win, edition, fromApp) {
   const push = next => { update = next; if (!win.isDestroyed()) win.webContents.send('nexus:update', update); };
   ipcMain.handle('nexus:update-state', event => (fromApp(event) ? { ...update, version: app.getVersion() } : null));
-  if (!app.isPackaged || edition.updates === false || (edition.edition === 'commercial' && !edition.updateUrl)) {
+  if (!app.isPackaged || edition.updates === false || (edition.edition === 'commercial' && edition.licensing !== 'central' && !edition.updateUrl)) {
     update = { status: 'disabled', reason: app.isPackaged ? 'edition' : 'dev' };
     return;
   }
   const { autoUpdater } = require('electron-updater');
   if (edition.updateUrl) autoUpdater.setFeedURL({ provider: 'generic', url: edition.updateUrl });
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  let refused = null;
   autoUpdater.on('checking-for-update', () => push({ status: 'checking' }));
   autoUpdater.on('update-not-available', () => push({ status: 'current', checkedAt: new Date().toISOString() }));
-  autoUpdater.on('update-available', i => push({ status: 'downloading', version: i.version, percent: 0 }));
+  const download = version => { push({ status: 'downloading', version, percent: 0 }); autoUpdater.downloadUpdate().catch(() => {}); };
+  autoUpdater.on('update-available', async i => {
+    push({ status: 'available', version: i.version });
+    if (refused === i.version || win.isDestroyed()) return;
+    const { response } = await dialog.showMessageBox(win, { type: 'info', title: 'Atualização disponível', message: `A versão ${i.version} está disponível.`, detail: 'Quer baixar agora? Você continua usando o sistema enquanto isso.', buttons: ['Baixar', 'Agora não'], defaultId: 0, cancelId: 1, noLink: true });
+    if (response === 0) download(i.version); else refused = i.version;
+  });
+  ipcMain.handle('nexus:update-download', event => { if (fromApp(event) && update.status === 'available') download(update.version); return true; });
   autoUpdater.on('download-progress', p => push({ ...update, status: 'downloading', percent: Math.round(p.percent) }));
   autoUpdater.on('update-downloaded', i => push({ status: 'ready', version: i.version, notes: typeof i.releaseNotes === 'string' ? i.releaseNotes.slice(0, 2000) : null }));
   autoUpdater.on('error', e => push({ status: 'error', message: String(e?.message ?? e).slice(0, 300) }));
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  const check = () => (['downloading', 'ready'].includes(update.status) ? null : autoUpdater.checkForUpdates().catch(() => {}));
   ipcMain.handle('nexus:update-check', event => { if (fromApp(event)) void check(); return true; });
   ipcMain.handle('nexus:update-install', async event => {
     if (!fromApp(event) || update.status !== 'ready') return false;
