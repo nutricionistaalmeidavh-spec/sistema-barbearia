@@ -19,18 +19,28 @@ jobs:
           npm ci --prefix apps/ui --ignore-scripts --no-audit --no-fund
       - name: Testes
         run: npm test
-      - name: Gerar instalador NSIS (não assinado, sem publicar)
-        run: npm run build:win
-      - name: Instalar em silêncio num Windows limpo
+      - name: Gerar o instalador vendido (ativação pela Central)
+        run: node scripts/package-edition.mjs --central --support "WhatsApp (16) 98233-8805"
+      - name: Instalar em silêncio e abrir num Windows limpo
         shell: pwsh
         timeout-minutes: 6
         run: |
-          $setup = Get-ChildItem artifacts -Recurse -File -Filter '*.exe' | Where-Object { $_.Name -match 'Setup' } | Select-Object -First 1
-          if (!$setup) { throw 'Instalador não encontrado' }
+          $version = node -p "require('./package.json').version"
+          $setup = "artifacts/Nexus-Barber-ArtiSys-Setup-$version.exe"
+          if (!(Test-Path $setup) -or !(Test-Path 'artifacts/latest.yml')) { throw 'Instalador ou latest.yml não foi gerado' }
           $target = Join-Path $env:RUNNER_TEMP 'nexus-barber'
-          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$target" -Wait -PassThru
+          $p = Start-Process -FilePath $setup -ArgumentList "/S /D=$target" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Instalador terminou com código $($p.ExitCode)" }
-          if (!(Test-Path (Join-Path $target 'Nexus Barber.exe'))) { throw 'Executável não encontrado após instalar' }
+          $exe = Join-Path $target 'Nexus Barber ArtiSys.exe'
+          if (!(Test-Path $exe)) { throw 'Executável não encontrado após instalar' }
+          if (!(Test-Path (Join-Path $target 'resources/app-update.yml'))) { throw 'Atualização não configurada no pacote' }
+          $app = Start-Process -FilePath $exe -PassThru
+          $id = Join-Path $env:APPDATA 'nexus-barber/instalacao.json'
+          for ($i = 0; $i -lt 60 -and !(Test-Path $id); $i++) { Start-Sleep 1 }
+          if (!(Test-Path $id)) { throw 'O sistema não abriu' }
+          if ((Get-Content $id -Raw) -notmatch 'barbearia-') { throw 'O pacote não está na edição ativada pela Central' }
+          if ($app.HasExited) { throw 'O sistema fechou sozinho ao abrir' }
+          Get-Process 'Nexus Barber ArtiSys' -ErrorAction SilentlyContinue | Stop-Process -Force
       - uses: actions/upload-artifact@v4
         with:
           name: nexus-barber-windows

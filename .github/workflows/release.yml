@@ -1,32 +1,57 @@
 name: Publicar versão (Windows)
-# Dispara com uma tag v* (ex.: git tag v1.0.0 && git push origin v1.0.0).
-# Cria um RASCUNHO de release com o instalador e o latest.yml. Só depois de você clicar
-# em "Publish release" no GitHub é que as barbearias recebem a atualização.
+# Manual, na main: gera o instalador vendido (ativação pela Central de Licenças), instala e abre num
+# Windows limpo e só então publica a release com o latest.yml. Quem já usa recebe o aviso de atualização.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: publicar-versao
+  cancel-in-progress: false
 jobs:
   windows:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - name: Conferir versão da tag
-        shell: bash
-        run: |
-          v=$(node -p "require('./package.json').version")
-          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME diferente do package.json (v$v)"; exit 1; }
       - name: Dependências
         run: |
           npm ci --no-audit --no-fund
           npm ci --prefix apps/ui --ignore-scripts --no-audit --no-fund
       - name: Testes
         run: npm test
-      - name: Gerar e anexar ao rascunho da release (edição livre)
+      - name: Gerar o instalador vendido (ativação pela Central)
+        run: node scripts/package-edition.mjs --central --support "WhatsApp (16) 98233-8805"
+      - name: Instalar em silêncio e abrir num Windows limpo
+        shell: pwsh
+        timeout-minutes: 6
+        run: |
+          $version = node -p "require('./package.json').version"
+          $setup = "artifacts/Nexus-Barber-ArtiSys-Setup-$version.exe"
+          if (!(Test-Path $setup) -or !(Test-Path 'artifacts/latest.yml')) { throw 'Instalador ou latest.yml não foi gerado' }
+          $target = Join-Path $env:RUNNER_TEMP 'nexus-barber'
+          $p = Start-Process -FilePath $setup -ArgumentList "/S /D=$target" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Instalador terminou com código $($p.ExitCode)" }
+          $exe = Join-Path $target 'Nexus Barber ArtiSys.exe'
+          if (!(Test-Path $exe)) { throw 'Executável não encontrado após instalar' }
+          if (!(Test-Path (Join-Path $target 'resources/app-update.yml'))) { throw 'Atualização não configurada no pacote' }
+          $app = Start-Process -FilePath $exe -PassThru
+          $id = Join-Path $env:APPDATA 'nexus-barber/instalacao.json'
+          for ($i = 0; $i -lt 60 -and !(Test-Path $id); $i++) { Start-Sleep 1 }
+          if (!(Test-Path $id)) { throw 'O sistema não abriu' }
+          if ((Get-Content $id -Raw) -notmatch 'barbearia-') { throw 'O pacote não está na edição ativada pela Central' }
+          if ($app.HasExited) { throw 'O sistema fechou sozinho ao abrir' }
+          Get-Process 'Nexus Barber ArtiSys' -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Publicar a release
+        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run release:win
+        run: |
+          $version = node -p "require('./package.json').version"
+          $base = "artifacts/Nexus-Barber-ArtiSys-Setup-$version.exe"
+          "Nexus Barber $version. Instalador para Windows de 64 bits. A ativação usa o e-mail da compra e o código enviado pela ArtiSys. O instalador não tem assinatura de código, então o Windows pode mostrar um aviso na primeira abertura." | Set-Content -Encoding utf8 notas.txt
+          gh release create "v$version" $base "$base.blockmap" artifacts/latest.yml --target $env:GITHUB_SHA --title "Nexus Barber $version" --notes-file notas.txt --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao publicar a release' }
