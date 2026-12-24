@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('nexusDesktop', {
   relaunch: () => ipcRenderer.invoke('nexus:relaunch'),
   updateState: () => ipcRenderer.invoke('nexus:update-state'),
   checkUpdate: () => ipcRenderer.invoke('nexus:update-check'),
+  downloadUpdate: () => ipcRenderer.invoke('nexus:update-download'),
   installUpdate: () => ipcRenderer.invoke('nexus:update-install'),
   onUpdate: callback => {
     const listener = (_e, state) => callback(state);

@@ -2,7 +2,7 @@
 
 Sistema **desktop, local e offline-first** para gestão de barbearias: agenda por barbeiro, clientes, comandas, caixa, comissões, estoque, relatórios e backup automático. Funciona sem internet, com os dados guardados em um banco SQLite no próprio computador.
 
-> Versão 0.10.0: MVP completo e V2 (impressora térmica, fiado, contas, aniversariantes e exportação). Veja o [roadmap](docs/ROADMAP.md) e o [planejamento](docs/planejamento.md).
+> Versão 1.0.0: primeira versão vendida, com ativação pela Central de Licenças ArtiSys. Veja o [roadmap](docs/ROADMAP.md) e o [planejamento](docs/planejamento.md).
 
 ## Funcionalidades do MVP
 
@@ -67,4 +67,6 @@ docs/           planejamento, roadmap, ADRs, reuso e open source
 
 ## Licença
 
-Edição livre sob [MIT](LICENSE). A edição comercial (com licença ArtiSys) será um build separado.
+Código sob [MIT](LICENSE). O instalador publicado em Releases é a edição comercial ArtiSys: pede o e-mail da compra e o código de 6 dígitos da Central de Licenças (produto `BARBEARIA`). Antes de ativar, dá para criar o administrador, consultar e fazer backup, mas não lançar.
+
+Para publicar uma versão: suba a versão no `package.json`, mescle na main e rode o workflow **Publicar versão (Windows)**.

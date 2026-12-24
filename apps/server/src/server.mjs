@@ -64,14 +64,15 @@ function serveUi(res, route) {
   fs.createReadStream(target).pipe(res);
 }
 
-export function createApp({ dataPath = defaultDataPath(), now = () => new Date(), autoBackup = true, edition = readEdition() } = {}) {
+export function createApp({ dataPath = defaultDataPath(), now = () => new Date(), autoBackup = true, edition = readEdition(), vault, fetchImpl } = {}) {
   setClock(now);
   // Restauração pedida pela tela: troca o arquivo antes de abrir o banco.
   const restored = applyPendingRestore(dataPath, now());
   const db = openDatabase(dataPath);
   if (restored) audit(db, 'backup', restored.ok ? 'BACKUP_RESTORED' : 'BACKUP_RESTORE_FAILED', restored, restored.requestedBy ?? 'system');
   const auth = createAuth(db);
-  const licensing = createLicensing({ dataPath, now, edition });
+  const licensing = createLicensing({ dataPath, now, edition, vault, fetchImpl });
+  let stopLicenseWatch;
   let server, origin, timer, lan = { server: null, port: null, error: null };
 
   const runDaily = () => { try { if (auth.configured()) ensureDailyBackup(db, now()); } catch (e) { console.error('Backup diário falhou:', e.message); } };
@@ -133,7 +134,7 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
       throw new HttpError(402, 'LICENSE_REQUIRED', 'Licença necessária para lançar. Peça ao administrador para ativar em Sobre e licença.');
     if (m === 'POST' && route === '/api/license') {
       need('settings:write');
-      const r = licensing.activate(body?.token);
+      const r = await licensing.activate(edition.licensing === 'central' ? body : body?.token);
       audit(db, 'license', 'LICENSE_ACTIVATED', { licenseId: r.licenseId, customer: r.customer, expiresAt: r.expiresAt }, user.id);
       return send(res, 200, r);
     }
@@ -372,6 +373,7 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
         server.once('error', reject);
         server.listen(port, host, () => {
           origin = `http://${host}:${server.address().port}`;
+          stopLicenseWatch = licensing.watch?.();
           if (autoBackup) { runDaily(); timer = setInterval(runDaily, 60 * 60 * 1000); timer.unref(); }
           syncLan().finally(() => resolve(origin));
         });
@@ -379,6 +381,7 @@ export function createApp({ dataPath = defaultDataPath(), now = () => new Date()
     },
     async close() {
       clearInterval(timer);
+      stopLicenseWatch?.();
       // Fecha também conexões presas (keep-alive da tela) para o app nunca travar ao sair ou reiniciar.
       await stopLan();
       if (server?.listening) await new Promise(r => { server.close(r); server.closeAllConnections(); });
